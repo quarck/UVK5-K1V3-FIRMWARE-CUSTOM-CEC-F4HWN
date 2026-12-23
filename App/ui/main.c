@@ -953,9 +953,6 @@ void UI_DisplayAudioScope(void)
         return;
     }
     if (!GPIO_IsPttPressed()
-#ifdef ENABLE_VOX
-        && !gEeprom.VOX_SWITCH
-#endif
 #ifdef ENABLE_FEAT_F4HWN
         && !gSetting_set_ptt_session
 #endif

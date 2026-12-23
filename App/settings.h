@@ -113,7 +113,7 @@ enum ACTION_OPT_t {
     ACTION_OPT_POWER          = 2,
     ACTION_OPT_MONITOR        = 3,
     ACTION_OPT_SCAN           = 4,
-    ACTION_OPT_VOX            = 5,
+    ACTION_OPT_RESERVED_5     = 5,    // was VOX
     ACTION_OPT_FM             = 6,
     ACTION_OPT_1750           = 7,
     ACTION_OPT_KEYLOCK        = 8,
@@ -203,8 +203,6 @@ typedef struct {
 #endif
     bool                  MENU_LOCK;   // RescueOps; kept in every edition
     uint8_t               SET_KEY;     // RescueOps power-on key (SetKey menu)
-    bool                  VOX_SWITCH;
-    uint8_t               VOX_LEVEL;
 #ifdef ENABLE_VOICE
     VOICE_Prompt_t    VOICE_PROMPT;
 #endif
@@ -285,8 +283,6 @@ typedef struct {
 
     VFO_Info_t            VfoInfo[2];
     uint32_t              POWER_ON_PASSWORD;
-    uint16_t              VOX1_THRESHOLD;
-    uint16_t              VOX0_THRESHOLD;
 
     uint8_t               field77_0x95;
     uint8_t               field78_0x96;

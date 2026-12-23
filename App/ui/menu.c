@@ -391,7 +391,7 @@ const char gSubMenu_SCRAMBLER[][7] FW_ASSET =
     X(ACTION_OPT_POWER,          "POWER") \
     X(ACTION_OPT_MONITOR,        "MONITOR") \
     X(ACTION_OPT_SCAN,           "SCAN") \
-    X(ACTION_OPT_VOX,            "VOX") \
+    X(ACTION_OPT_RESERVED_5,     "-") \
     X(ACTION_OPT_FM,             "FM RADIO") \
     X(ACTION_OPT_1750,           "1750Hz") \
     X(ACTION_OPT_KEYLOCK,        "LOCK\nKEYPAD") \
@@ -550,7 +550,7 @@ static const uint8_t CatAudio[]   = {
 #endif
 };
 static const uint8_t CatRadio[]   = {
-    MENU_SQL, MENU_STE, MENU_RP_STE, MENU_ROGER, MENU_VOX, MENU_TDR,
+    MENU_SQL, MENU_STE, MENU_RP_STE, MENU_ROGER, MENU_TDR,
     MENU_MY_CALL,
     MENU_APRS, MENU_APRS_ACK, MENU_APRS_BCN,
 #ifdef ENABLE_FEAT_F4HWN
@@ -1191,17 +1191,6 @@ void UI_DisplayMenu(void)
             #endif
             break;
 #endif
-
-        case MENU_VOX:
-            #ifdef ENABLE_VOX
-                if (gSubMenuSelection == 0)
-                    FW_ASSETS_STRCPY(String, gSubMenu_OFF_ON, 0);
-                else
-                    sprintf(String, "%u", gSubMenuSelection);
-            #else
-                strcpy(String, gSubMenu_NA);
-            #endif
-            break;
 
         case MENU_ABR:
         case MENU_AUTOLK:

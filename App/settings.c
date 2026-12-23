@@ -242,10 +242,6 @@ void SETTINGS_InitEEPROM(void)
     // them, so the SetKey menu (N/A without RescueOps) shows the same value.
     gEeprom.MENU_LOCK = (Data[4] & 0x02) != 0;
     gEeprom.SET_KEY = ((Data[4] >> 2) & 0x0F) > 4 ? 0 : (Data[4] >> 2) & 0x0F;
-    #ifdef ENABLE_VOX
-        gEeprom.VOX_SWITCH       = (Data[5] <  2) ? Data[5] : false;
-        gEeprom.VOX_LEVEL        = (Data[6] < 10) ? Data[6] : 1;
-    #endif
     gEeprom.MIC_SENSITIVITY      = (Data[7] <  9) ? Data[7] : 4;
 
     // 0E78..0E7F
@@ -652,13 +648,6 @@ void SETTINGS_LoadCalibration(void)
         gBatteryCalibration[3] = 2000;
     gBatteryCalibration[5] = 2300;
 
-    #ifdef ENABLE_VOX
-        // 0x1F50
-        PY25Q16_ReadBuffer(0x010000 + 0x150 + (gEeprom.VOX_LEVEL * 2), &gEeprom.VOX1_THRESHOLD, 2);
-        // 0x1F68
-        PY25Q16_ReadBuffer(0x010000 + 0x168 + (gEeprom.VOX_LEVEL * 2), &gEeprom.VOX0_THRESHOLD, 2);
-    #endif
-
     //PY25Q16_ReadBuffer(0x1F80 + gEeprom.MIC_SENSITIVITY, &Mic, 1);
     //gEeprom.MIC_SENSITIVITY_TUNING = (Mic < 32) ? Mic : 15;
     gEeprom.MIC_SENSITIVITY_TUNING = gMicGain_dB2[gEeprom.MIC_SENSITIVITY];
@@ -1058,13 +1047,8 @@ void SETTINGS_SaveSettings(void)
         ((gEeprom.SET_KEY & 0x0F) << 2)      |
         (gEeprom.SET_NAV  ? 0x40 : 0);
 
-    #ifdef ENABLE_VOX
-        State[5] = gEeprom.VOX_SWITCH;
-        State[6] = gEeprom.VOX_LEVEL;
-    #else
-        State[5] = false;
-        State[6] = 0;
-    #endif
+    State[5] = 0;   // was VOX: off for a firmware that has it
+    State[6] = 0;
     State[7] = gEeprom.MIC_SENSITIVITY;
 
     // 0x0E78

@@ -311,14 +311,8 @@ void UI_DisplayStatus()
     }
 #endif
 
-#ifdef ENABLE_VOX
-    // VOX indicator
-    if (gEeprom.VOX_SWITCH) {
-        FW_ASSETS_COPY(line + x, gFontVox);
-        x1 = x + sizeof(gFontVox) + 1u;
-    }
-    x += sizeof(gFontVox) + 5u;
-#endif
+    // The indicators below keep their place, right of an empty 17 px slot
+    x += 17u;
 
 #ifdef ENABLE_FEAT_F4HWN
     // PTT indicator

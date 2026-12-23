@@ -609,28 +609,6 @@ void BK4819_SetTailDetection(const uint32_t freq_10Hz)
     BK4819_WriteRegister(BK4819_REG_07, BK4819_REG_07_MODE_CTC2 | ((253910 + (freq_10Hz / 2)) / freq_10Hz));  // with rounding
 }
 
-void BK4819_EnableVox(uint16_t VoxEnableThreshold, uint16_t VoxDisableThreshold)
-{
-    //VOX Algorithm
-    //if (voxamp>VoxEnableThreshold)                VOX = 1;
-    //else
-    //if (voxamp<VoxDisableThreshold) (After Delay) VOX = 0;
-
-    const uint16_t REG_31_Value = BK4819_ReadRegister(BK4819_REG_31);
-
-    // 0xA000 is undocumented?
-    BK4819_WriteRegister(BK4819_REG_46, 0xA000 | (VoxEnableThreshold & 0x07FF));
-
-    // 0x1800 is undocumented?
-    BK4819_WriteRegister(BK4819_REG_79, 0x1800 | (VoxDisableThreshold & 0x07FF));
-
-    // Bottom 12 bits are undocumented, 15:12 vox disable delay *128ms
-    BK4819_WriteRegister(BK4819_REG_7A, 0x289A); // vox disable delay = 128*5 = 640ms
-
-    // Enable VOX
-    BK4819_WriteRegister(BK4819_REG_31, REG_31_Value | (1u << 2));    // VOX Enable
-}
-
 void BK4819_SetFilterBandwidth(const BK4819_FilterBandwidth_t Bandwidth, const bool weak_no_different)
 {
     (void)weak_no_different;
@@ -951,12 +929,6 @@ void BK4819_SetCompander(const unsigned int mode)
         BK4819_WriteRegister(BK4819_REG_31, r31 & ~(1u << 3));
     else
         BK4819_WriteRegister(BK4819_REG_31, r31 | (1u << 3));
-}
-
-void BK4819_DisableVox(void)
-{
-    const uint16_t Value = BK4819_ReadRegister(BK4819_REG_31);
-    BK4819_WriteRegister(BK4819_REG_31, Value & 0xFFFB);
 }
 
 void BK4819_DisableDTMF(void)
@@ -1844,11 +1816,6 @@ void BK4819_Enable_AfDac_DiscMode_TxDsp(void)
 {
     BK4819_WriteRegister(BK4819_REG_30, 0x0000);
     BK4819_WriteRegister(BK4819_REG_30, 0x0302);
-}
-
-void BK4819_GetVoxAmp(uint16_t *pResult)
-{
-    *pResult = BK4819_ReadRegister(BK4819_REG_64) & 0x7FFF;
 }
 
 void BK4819_SetScrambleFrequencyControlWord(uint32_t Frequency)

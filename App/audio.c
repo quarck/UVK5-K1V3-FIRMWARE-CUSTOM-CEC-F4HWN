@@ -187,9 +187,6 @@ void AUDIO_PlayBeep(BEEP_Type_t Beep)
     if (gCurrentFunction == FUNCTION_POWER_SAVE && gRxIdleMode)
         BK4819_Sleep();
 
-#ifdef ENABLE_VOX
-    gVoxResumeCountdown = 80;
-#endif
 }
 
 #ifdef ENABLE_VOICE
@@ -339,10 +336,6 @@ void AUDIO_PlaySingleVoice(bool bFlag)
 
         AUDIO_AudioPathOn();
 
-        #ifdef ENABLE_VOX
-            gVoxResumeCountdown = 2000;
-        #endif
-
         SYSTEM_DelayMs(5);
         AUDIO_PlayVoice(VoiceID);
 
@@ -366,10 +359,6 @@ void AUDIO_PlaySingleVoice(bool bFlag)
 
             gVoiceWriteIndex    = 0;
             gVoiceReadIndex     = 0;
-
-            #ifdef ENABLE_VOX
-                gVoxResumeCountdown = 80;
-            #endif
 
             return;
         }
@@ -484,10 +473,6 @@ void AUDIO_PlayQueuedVoice(void)
             gCountdownToPlayNextVoice_10ms = Delay;
             gFlagPlayQueuedVoice           = false;
 
-            #ifdef ENABLE_VOX
-                gVoxResumeCountdown = 2000;
-            #endif
-
             return;
         }
     }
@@ -504,10 +489,6 @@ void AUDIO_PlayQueuedVoice(void)
 
     if (!gEnableSpeaker)
         AUDIO_AudioPathOff();
-
-    #ifdef ENABLE_VOX
-        gVoxResumeCountdown = 80;
-    #endif
 
     gVoiceWriteIndex    = 0;
     gVoiceReadIndex     = 0;
