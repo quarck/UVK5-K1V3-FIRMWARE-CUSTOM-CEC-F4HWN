@@ -69,10 +69,6 @@ void FUNCTION_Init(void)
 
     gCurrentCodeType = (gRxVfo->Modulation != MODULATION_FM) ? CODE_TYPE_OFF : gRxVfo->pRX->CodeType;
 
-#ifdef ENABLE_VOX
-    g_VOX_Lost     = false;
-#endif
-
 #ifdef ENABLE_DTMF_CALLING
     DTMF_clear_RX();
 #endif
@@ -131,7 +127,6 @@ void FUNCTION_PowerSave() {
 
     gMonitor = false;
 
-    BK4819_DisableVox();
     BK4819_Sleep();
 
     BK4819_ToggleGpioOut(BK4819_GPIO0_PIN28_RX_ENABLE, false);

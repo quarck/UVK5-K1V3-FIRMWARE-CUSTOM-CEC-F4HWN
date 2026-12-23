@@ -48,6 +48,8 @@ press, in HF mode too, selects the speaker (`SPKR`), both (`BT+SP`) or Bluetooth
 only (`BTONL`). The status bar shows the current output in place of the CECHWN
 label, and it is kept across power-off.
 
+VOX is removed from this branch to make room in flash.
+
 ## HF screen controls
 
 - From the normal VFO screen, press `0` to enter HF. Press `EXIT` on the HF

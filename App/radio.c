@@ -934,24 +934,6 @@ void RADIO_SetupRegisters(bool switchToForeground)
         }
     #endif
 
-#ifdef ENABLE_VOX
-    if (gEeprom.VOX_SWITCH  && gCurrentVfo->Modulation == MODULATION_FM
-#ifdef ENABLE_NOAA
-        && !IS_NOAA_CHANNEL(gCurrentVfo->CHANNEL_SAVE)
-#endif
-#ifdef ENABLE_FMRADIO_EMBEDDED
-        && !gFmRadioMode
-#endif
-    ){
-        BK4819_EnableVox(gEeprom.VOX1_THRESHOLD, gEeprom.VOX0_THRESHOLD);
-        InterruptMask |= BK4819_REG_3F_VOX_FOUND | BK4819_REG_3F_VOX_LOST;
-    }
-    else
-#endif
-    {
-        BK4819_DisableVox();
-    }
-
     // RX expander
     BK4819_SetCompander(RADIO_IsRxCompanderOn(gRxVfo) ? gRxVfo->Compander : 0);
 

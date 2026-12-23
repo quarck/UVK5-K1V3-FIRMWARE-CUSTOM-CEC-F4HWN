@@ -1215,34 +1215,6 @@ static void CheckRadioInterrupts(void)
         if (interrupts.ctcssFound)
             g_CTCSS_Lost = false;
 
-#ifdef ENABLE_VOX
-        if (interrupts.voxLost) {
-            g_VOX_Lost         = true;
-            gVoxPauseCountdown = 10;
-
-            if (gEeprom.VOX_SWITCH) {
-                if (gCurrentFunction == FUNCTION_POWER_SAVE && !gRxIdleMode) {
-                    gPowerSave_10ms            = power_save2_10ms;
-                    gPowerSaveCountdownExpired = 0;
-                }
-
-                if (gEeprom.DUAL_WATCH != DUAL_WATCH_OFF && (gScheduleDualWatch || gDualWatchCountdown_10ms < dual_watch_count_after_vox_10ms)) {
-                    gDualWatchCountdown_10ms = dual_watch_count_after_vox_10ms;
-                    gScheduleDualWatch = false;
-
-                    // let the user see DW is not active
-                    gDualWatchActive = false;
-                    gUpdateStatus    = true;
-                }
-            }
-        }
-
-        if (interrupts.voxFound) {
-            g_VOX_Lost         = false;
-            gVoxPauseCountdown = 0;
-        }
-#endif
-
         if (interrupts.sqlLost) {
             g_SquelchLost = true;
             BK4819_ToggleGpioOut(BK4819_GPIO6_PIN2_GREEN, true);
@@ -1334,66 +1306,6 @@ void APP_HandleEndTransmission(void) {
 
     gFlagEndTransmission = false;
 }
-
-#ifdef ENABLE_VOX
-static void HandleVox(void)
-{
-#ifdef ENABLE_DTMF_CALLING
-    if (gSetting_KILLED)
-        return;
-#endif
-
-    if (gVoxResumeCountdown == 0) {
-        if (gVoxPauseCountdown)
-            return;
-    }
-    else {
-        g_VOX_Lost         = false;
-        gVoxPauseCountdown = 0;
-    }
-
-#ifdef ENABLE_FMRADIO_EMBEDDED
-    if (gFmRadioMode)
-        return;
-#endif
-
-    if (gCurrentFunction == FUNCTION_RECEIVE || gCurrentFunction == FUNCTION_MONITOR)
-        return;
-
-    if (gScanStateDir != SCAN_OFF)
-        return;
-
-    if (gVOX_NoiseDetected) {
-        if (g_VOX_Lost)
-            gVoxStopCountdown_10ms = vox_stop_count_down_10ms;
-        else if (gVoxStopCountdown_10ms == 0)
-            gVOX_NoiseDetected = false;
-
-        if (gCurrentFunction == FUNCTION_TRANSMIT && !gPttIsPressed && !gVOX_NoiseDetected) {
-            APP_HandleEndTransmission();
-
-            gUpdateStatus        = true;
-            gUpdateDisplay       = true;
-        }
-        return;
-    }
-
-    if (g_VOX_Lost) {
-        gVOX_NoiseDetected = true;
-
-        if (gCurrentFunction == FUNCTION_POWER_SAVE)
-            FUNCTION_Select(FUNCTION_FOREGROUND);
-
-        if (gCurrentFunction != FUNCTION_TRANSMIT && !SerialConfigInProgress()) {
-#ifdef ENABLE_DTMF_CALLING
-            gDTMF_ReplyState = DTMF_REPLY_NONE;
-#endif
-            RADIO_PrepareTX();
-            gUpdateDisplay = true;
-        }
-    }
-}
-#endif
 
 void APP_Update(void)
 {
@@ -1588,11 +1500,6 @@ void APP_Update(void)
     }
 #endif
 
-#ifdef ENABLE_VOX
-    if (gEeprom.VOX_SWITCH)
-        HandleVox();
-#endif
-
     if (gSchedulePowerSave) {
         if (gPttIsPressed
             || gKeyBeingHeld
@@ -1629,11 +1536,6 @@ void APP_Update(void)
         {
             BK4819_Conditional_RX_TurnOn_and_GPIO6_Enable();
 
-#ifdef ENABLE_VOX
-            if (gEeprom.VOX_SWITCH)
-                BK4819_EnableVox(gEeprom.VOX1_THRESHOLD, gEeprom.VOX0_THRESHOLD);
-#endif
-
             if (gEeprom.DUAL_WATCH != DUAL_WATCH_OFF &&
                 gScanStateDir == SCAN_OFF &&
                 !gCssBackgroundScan
@@ -1667,7 +1569,6 @@ void APP_Update(void)
             gRxIdleMode     = true;
             goToSleep = false;
 
-            BK4819_DisableVox();
             BK4819_Sleep();
             BK4819_ToggleGpioOut(BK4819_GPIO0_PIN28_RX_ENABLE, false);
 
@@ -1975,14 +1876,6 @@ void APP_TimeSlice10ms(void)
     #ifdef ENABLE_FLASHLIGHT
         FlashlightTimeSlice();
     #endif
-#endif
-
-#ifdef ENABLE_VOX
-    if (gVoxResumeCountdown > 0)
-        gVoxResumeCountdown--;
-
-    if (gVoxPauseCountdown > 0)
-        gVoxPauseCountdown--;
 #endif
 
     if (gCurrentFunction == FUNCTION_TRANSMIT) {
@@ -2406,10 +2299,6 @@ static void TX1750_Off(void)
     RADIO_SendEndOfTransmission();
 
     gTx1750Active = false;
-
-#ifdef ENABLE_VOX
-    gVoxResumeCountdown = 80;
-#endif
 
     SYSTEM_DelayMs(5);
 

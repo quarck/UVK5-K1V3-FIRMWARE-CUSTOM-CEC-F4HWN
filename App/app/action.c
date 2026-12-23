@@ -98,10 +98,6 @@ void (*const action_opt_table[ACTION_OPT_LEN])(void) = {
     [ACTION_OPT_FLASHLIGHT] = &ACTION_FlashLight,
 #endif
 
-#ifdef ENABLE_VOX
-    [ACTION_OPT_VOX] = &ACTION_Vox,
-#endif
-
 #ifdef ENABLE_FMRADIO
     [ACTION_OPT_FM] = &ACTION_FM,
 #endif
@@ -352,9 +348,6 @@ inline static bool ACTION_IsBlockedInFM(uint8_t action)
         case ACTION_OPT_A_B:
         case ACTION_OPT_VFO_MR:
         case ACTION_OPT_SWITCH_DEMODUL:
-#ifdef ENABLE_VOX
-        case ACTION_OPT_VOX:
-#endif
 #ifdef ENABLE_FEAT_F4HWN
         case ACTION_OPT_RXMODE:
         case ACTION_OPT_MAINONLY:
@@ -589,9 +582,6 @@ void ACTION_FM(void)
             gFlagReconfigureVfos  = true;
             gRequestDisplayScreen = DISPLAY_MAIN;
 
-#ifdef ENABLE_VOX
-            gVoxResumeCountdown = 80;
-#endif
             return;
         }
 
@@ -678,20 +668,6 @@ static void ACTION_1750(void)
 
     if (gScreenToDisplay != DISPLAY_MENU)     // 1of11 .. don't close the menu
         gRequestDisplayScreen = DISPLAY_MAIN;
-}
-#endif
-
-#ifdef ENABLE_VOX
-void ACTION_Vox(void)
-{
-    gEeprom.VOX_SWITCH   = !gEeprom.VOX_SWITCH;
-    gRequestSaveSettings = true;
-    gFlagReconfigureVfos = true;
-    gUpdateStatus        = true;
-
-    #ifdef ENABLE_VOICE
-        gAnotherVoiceID  = VOICE_ID_VOX;
-    #endif
 }
 #endif
 

@@ -290,7 +290,7 @@ static void processFKeyFunction(const KEY_Code_t Key, const bool beep)
 
         case KEY_7:
             // F + 7 opens the overlay-apps menu when that support is built;
-            // otherwise it launches the resident game (GAME); otherwise VOX.
+            // otherwise it launches the resident game (GAME).
 #if defined(ENABLE_FEAT_F4HWN_OVERLAY_APPS) || defined(ENABLE_FEAT_F4HWN_GAME)
             if (!beep) {
 #if defined(ENABLE_FEAT_F4HWN_OVERLAY_APPS)
@@ -298,14 +298,6 @@ static void processFKeyFunction(const KEY_Code_t Key, const bool beep)
 #else
                 APP_RunBreakout();         // resident game (no overlay support)
 #endif
-            } else {
-#endif
-#ifdef ENABLE_VOX
-                ACTION_Vox();
-//#else
-//              toggle_chan_scanlist();
-#endif
-#if defined(ENABLE_FEAT_F4HWN_OVERLAY_APPS) || defined(ENABLE_FEAT_F4HWN_GAME)
             }
 #endif
 

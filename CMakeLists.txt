@@ -125,7 +125,7 @@ if(ENABLE_LTO)
     target_link_options(${EXE_NAME} PRIVATE ${F4HWN_LTO_FLAG})
     if(ENABLE_CEC)
         # CECHWN fills the flash: without these size tunings it overflows with
-        # GCC 13. LTO generates the code at link time, which needs them too.
+        # GCC 13.2. LTO generates the code at link time, which needs them too.
         set(CEC_SIZE_FLAGS
             -fno-move-loop-invariants
             -fno-guess-branch-probability
