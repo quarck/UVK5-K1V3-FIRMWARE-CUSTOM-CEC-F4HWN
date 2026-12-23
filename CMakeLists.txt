@@ -123,6 +123,18 @@ if(ENABLE_LTO)
     endif()
     target_compile_options(${EXE_NAME} PRIVATE ${F4HWN_LTO_FLAG})
     target_link_options(${EXE_NAME} PRIVATE ${F4HWN_LTO_FLAG})
+    if(ENABLE_CEC)
+        # CECHWN fills the flash: without these size tunings it overflows with
+        # GCC 13. LTO generates the code at link time, which needs them too.
+        set(CEC_SIZE_FLAGS
+            -fno-move-loop-invariants
+            -fno-guess-branch-probability
+            -fno-inline-small-functions
+            -fno-tree-dominator-opts
+            -fno-tree-sink)
+        target_compile_options(${EXE_NAME} PRIVATE ${CEC_SIZE_FLAGS})
+        target_link_options(${EXE_NAME} PRIVATE ${CEC_SIZE_FLAGS} -flto-partition=one)
+    endif()
     # The multiboot RAM stub must stay a plain object: check_mb_ramfunc.cmake
     # inspects its .MBRamFunc input section in the map, and LTO would merge
     # it into an ltrans unit.

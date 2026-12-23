@@ -172,7 +172,11 @@ enum { K_1G = 1, K_CUT, K_ERR, K_OK, K_2G, K_ELT };
 #ifndef GPIOC_ODR
 #define GPIOC_ODR   (*(volatile uint32_t *)0x50000814u)
 #endif
+#ifdef NO_FLASHLIGHT
+#define TORCH       0u          /* PC13 enables the Bluetooth module: hands off */
+#else
 #define TORCH       (1u << 13)
+#endif
 
 #define COL_X       3u         /* first bar column, 11 px per channel     */
 #define COL_W       11u

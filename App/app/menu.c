@@ -457,12 +457,16 @@ int MENU_GetLimits(uint8_t menu_id, int32_t *pMin, int32_t *pMax)
             break;
 
         case MENU_F1SHRT:
-        case MENU_F1LONG:
         case MENU_F2SHRT:
-        case MENU_F2LONG:
         case MENU_MLONG:
             //*pMin = 0;
             *pMax = SIDEFUNCTION_COUNT - 1;
+            break;
+
+        case MENU_F1LONG:
+        case MENU_F2LONG:
+            //*pMin = 0;
+            *pMax = ACTION_OPT_LEN - 1;
             break;
 
 #ifdef ENABLE_FEAT_F4HWN

@@ -40,6 +40,14 @@ build/CECHWN/f4hwn.cechwn.bin
 Back up the radio's calibration data before flashing. Use a firmware image
 built for your exact radio hardware.
 
+## Bluetooth audio output
+
+For radios with a Bluetooth module whose active-low `EN` is wired to PC13 (the
+former flashlight pin). Assign `AUDIO OUTPUT` to `F1Long` or `F2Long`; each long
+press, in HF mode too, selects the speaker (`SPKR`), both (`BT+SP`) or Bluetooth
+only (`BTONL`). The status bar shows the current output in place of the CECHWN
+label, and it is kept across power-off.
+
 ## HF screen controls
 
 - From the normal VFO screen, press `0` to enter HF. Press `EXIT` on the HF

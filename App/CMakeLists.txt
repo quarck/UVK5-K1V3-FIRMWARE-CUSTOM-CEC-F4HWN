@@ -180,6 +180,11 @@ enable_feature(ENABLE_DTMF_CALLING)
 enable_feature(ENABLE_FLASHLIGHT
     app/flashlight.c
 )
+# Bluetooth audio module, its active-low EN on PC13 (the flashlight pin)
+if(ENABLE_BT_AUDIO AND ENABLE_FLASHLIGHT)
+    message(FATAL_ERROR "ENABLE_BT_AUDIO and ENABLE_FLASHLIGHT both drive PC13.")
+endif()
+enable_feature(ENABLE_BT_AUDIO)
 
 # ---- CUSTOM MODS ----
 

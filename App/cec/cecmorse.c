@@ -1,14 +1,14 @@
 #include "cecmorse.h"
 #include <string.h>
 #include <stdio.h>     // NULL
-#include "driver\bk4819.h"
+#include "driver/bk4819.h"
 #include "driver/adc.h"
 #include "driver/gpio.h"
 #include "radio.h"
-#include "driver\st7565.h"
+#include "driver/st7565.h"
 #include "misc.h"
 #include "settings.h"
-#include "driver\keyboard.h"
+#include "driver/keyboard.h"
 #include "functions.h"
 #include "audio.h"
 #include "ceccommon.h"

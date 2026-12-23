@@ -74,6 +74,14 @@ static void ACTION_Scan_FM(bool bRestart);
 static void ACTION_1750(void);
 #endif
 
+#ifdef ENABLE_BT_AUDIO
+static void ACTION_AudioOutput(void)
+{
+    AUDIO_NextOutput();
+    gUpdateStatus = true;
+}
+#endif
+
 inline static void ACTION_ScanRestart() { ACTION_Scan(true); };
 
 void (*const action_opt_table[ACTION_OPT_LEN])(void) = {
@@ -136,6 +144,9 @@ void (*const action_opt_table[ACTION_OPT_LEN])(void) = {
 #ifdef ENABLE_FEAT_F4HWN_OVERLAY_APPS
     [ACTION_OPT_TONECALL] = &ACTION_ToneCall,
 #endif
+#ifdef ENABLE_BT_AUDIO
+    [ACTION_OPT_AUDIO_OUT] = &ACTION_AudioOutput,
+#endif
 };
 
 static_assert(ARRAY_SIZE(action_opt_table) == ACTION_OPT_LEN);
@@ -146,6 +157,8 @@ static_assert(ACTION_OPT_REMOVE_OFFSET == 21);
 static_assert(ACTION_OPT_FOXHUNT == 22);
 static_assert(ACTION_OPT_BEACON == 23);
 static_assert(ACTION_OPT_TONECALL == 24);
+static_assert(ACTION_OPT_AUDIO_OUT == 25);
+static_assert(ACTION_OPT_LEN == 26);
 
 bool ACTION_IsAvailable(uint8_t action)
 {

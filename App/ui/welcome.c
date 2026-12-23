@@ -17,6 +17,9 @@
 #include <string.h>
 #include <stdint.h>
 
+#ifdef ENABLE_BT_AUDIO
+    #include "audio.h"
+#endif
 #include "driver/py25q16.h"
 #include "driver/st7565.h"
 #include "external/printf/printf.h"
@@ -397,6 +400,19 @@ void UI_DisplayWelcome(void)
 #endif
 #endif
     }
+
+#ifdef ENABLE_BT_AUDIO
+    if (gAudioOutput == AUDIO_OUTPUT_BLUETOOTH)
+    {
+        // The speaker stays silent: say so, over the boot logo too.
+        memset(gFrameBuffer[6], 0, sizeof(gFrameBuffer[6]));
+        UI_PrintStringSmallNormal("BLUETOOTH ONLY", 0, LCD_WIDTH - 1u, 6);
+        for (uint8_t x = 0; x < LCD_WIDTH; x++)
+        {
+            gFrameBuffer[6][x] ^= 0xFF;
+        }
+    }
+#endif
 
     ST7565_BlitStatusLine();
     ST7565_BlitFullScreen();

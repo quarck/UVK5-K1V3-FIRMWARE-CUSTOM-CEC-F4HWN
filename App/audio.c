@@ -33,6 +33,63 @@
 #include "settings.h"
 #include "ui/ui.h"
 
+#ifdef ENABLE_BT_AUDIO
+uint8_t gAudioOutput = AUDIO_OUTPUT_BOTH;
+
+static bool sAudioPathOn;   // amplifier state the radio asks for
+
+void AUDIO_ApplyOutput(void)
+{
+    if (gAudioOutput == AUDIO_OUTPUT_SPEAKER)
+    {
+        GPIO_SetOutputPin(GPIO_PIN_BT_EN_N);
+    }
+    else
+    {
+        GPIO_ResetOutputPin(GPIO_PIN_BT_EN_N);
+    }
+
+    if (sAudioPathOn && gAudioOutput != AUDIO_OUTPUT_BLUETOOTH)
+    {
+        GPIO_EnableAudioPath();
+    }
+    else
+    {
+        GPIO_DisableAudioPath();
+    }
+}
+
+void AUDIO_AudioPathOn(void)
+{
+    sAudioPathOn = true;
+    AUDIO_ApplyOutput();
+}
+
+void AUDIO_AudioPathOff(void)
+{
+    sAudioPathOn = false;
+    AUDIO_ApplyOutput();
+}
+
+void AUDIO_NextOutput(void)
+{
+    if (++gAudioOutput >= AUDIO_OUTPUT_LEN)
+    {
+        gAudioOutput = AUDIO_OUTPUT_SPEAKER;
+    }
+
+    AUDIO_ApplyOutput();
+    SETTINGS_SaveAudioOutput();
+}
+
+const char *AUDIO_OutputLabel(void)
+{
+    static const char labels[AUDIO_OUTPUT_LEN][6] = {"SPKR", "BT+SP", "BTONL"};
+
+    return labels[gAudioOutput];
+}
+#endif
+
 static const uint16_t BEEP_Classic_array[][3] = { /* Tone    Duration    Repeats  */                                     
     [BEEP_NONE]                                   = {0,      0,          0      },
     [BEEP_1KHZ_60MS_OPTIONAL]                     = {1000,   60,         1      },

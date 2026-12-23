@@ -171,6 +171,9 @@
             "inherits": "Fusion",
             "cacheVariables": {
                 "ENABLE_CEC": true,
+                "ENABLE_FLASHLIGHT": false,
+                "ENABLE_BT_AUDIO": true,
+                "ENABLE_FEAT_F4HWN_MEM": false,
                 "ENABLE_LTO": true,
                 "ENABLE_SPECTRUM": true,
                 "ENABLE_FEAT_F4HWN_RXTX_LOG": false,

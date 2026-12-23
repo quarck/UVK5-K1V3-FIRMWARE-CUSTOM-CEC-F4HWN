@@ -25,6 +25,9 @@
     #include "app/fm.h"
 #endif
 #include "app/scanner.h"
+#ifdef ENABLE_BT_AUDIO
+    #include "audio.h"
+#endif
 #include "bitmaps.h"
 #ifdef ENABLE_FEAT_F4HWN_MULTIBOOT_HOT_CFG
 #include "driver/mb_flash.h"
@@ -367,7 +370,11 @@ void UI_DisplayStatus()
 #ifdef ENABLE_CEC
         if (gScreenToDisplay == DISPLAY_MAIN) {
             sprintf(str, "%uMHz", (unsigned)(SystemCoreClock / 1000000u));
+#ifdef ENABLE_BT_AUDIO
+            UI_PrintStatusText(AUDIO_OutputLabel(), (uint8_t)(x + 6u), line);
+#else
             UI_PrintStatusText("CECHWN", (uint8_t)(x + 4u), line);
+#endif
             UI_PrintStatusText(str, (uint8_t)(x + 34u), line);
             x1 = x + 55u;
         } else {

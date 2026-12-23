@@ -136,7 +136,9 @@ enum ACTION_OPT_t {
     ACTION_OPT_BEACON         = 23,
     ACTION_OPT_TONECALL       = 24,
 
-    ACTION_OPT_LEN            = 25
+    ACTION_OPT_AUDIO_OUT      = 25,   // keep last: F1/F2 long press only, see SIDEFUNCTION_COUNT
+
+    ACTION_OPT_LEN            = 26
 };
 
 #ifdef ENABLE_VOICE
@@ -359,5 +361,14 @@ void SETTINGS_UpdateChannel(uint16_t channel, const VFO_Info_t *pVFO, bool keep)
 #endif
 #ifdef ENABLE_FEAT_F4HWN
     void SETTINGS_ResetTxLock(void);
+#endif
+#ifdef ENABLE_BT_AUDIO
+// Audio output (gAudioOutput) and a format marker, at 0xA19C..0xA19D, past the
+// other settings of this and later releases. Speaker and Bluetooth when the
+// marker is missing.
+#define SETTINGS_AUDIO_OUTPUT_ADDR  0x00A19Cu
+#define SETTINGS_AUDIO_OUTPUT_MAGIC 0xB7u
+void SETTINGS_LoadAudioOutput(void);
+void SETTINGS_SaveAudioOutput(void);
 #endif
 #endif

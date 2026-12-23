@@ -273,7 +273,9 @@ extern const char            gSubMenu_SET_NAV[2][17];
     extern const char        gSubMenu_SCRAMBLER[11][7];
 #endif
 
-#define SIDEFUNCTION_COUNT ACTION_OPT_LEN
+// Actions any key can run. ACTION_OPT_AUDIO_OUT, right after them, is offered
+// by the F1Long and F2Long menus only.
+#define SIDEFUNCTION_COUNT ACTION_OPT_AUDIO_OUT
 extern const char gSubMenu_SIDEFUNCTIONS[ACTION_OPT_LEN][14];
                          
 extern bool              gIsInSubMenu;

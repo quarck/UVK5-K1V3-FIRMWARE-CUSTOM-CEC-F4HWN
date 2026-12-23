@@ -430,7 +430,11 @@ void CEC_Radio_DrawScreen(void)
 	else
 		sprintf(tmpBuff, "%s %4uKhz %s %3sK", bandTypeName, currentStep, tmpLnaStr, bandwitdth[bandwidthIdx]);
     CEC_DisplaySmallest(tmpBuff, 3, 1, true, true);
+#ifdef ENABLE_BT_AUDIO
+    CEC_DisplaySmallest(hfScanning ? "SCAN" : AUDIO_OutputLabel(), 107, 1, true, true);
+#else
     CEC_DisplaySmallest(hfScanning ? "SCAN" : "H0.5", 107, 1, true, true);
+#endif
     CEC_ReverseScreen(gStatusLine, sizeof(gStatusLine));
     ST7565_BlitStatusLine();
 
@@ -890,6 +894,20 @@ uint8_t GetKeyPressTime(uint8_t maxDelayTime)
 }
 
 
+#ifdef ENABLE_BT_AUDIO
+// Long press of a side key set to AUDIO OUTPUT. Function 4 (BFO) repeats while
+// the key is held, so the long press is not available there.
+static bool CEC_Radio_IsAudioOutputPress(KEY_Code_t key)
+{
+	const uint8_t action = key == KEY_SIDE1 ? gEeprom.KEY_1_LONG_PRESS_ACTION
+	                     : key == KEY_SIDE2 ? gEeprom.KEY_2_LONG_PRESS_ACTION
+	                                        : ACTION_OPT_NONE;
+
+	return action == ACTION_OPT_AUDIO_OUT && CurrentFunctinIndex != 4 &&
+	       GetKeyPressTime(50) >= 50;
+}
+#endif
+
 void WaitKeyUp()
 {
 	while (KEYBOARD_Poll() != KEY_INVALID)
@@ -1251,6 +1269,13 @@ void CEC_Radio_Work(void)
 				gAskToSave = true;
 				isNeedKeyUpCheck = true;
 			}
+#ifdef ENABLE_BT_AUDIO
+			else if (CEC_Radio_IsAudioOutputPress(chkKey))
+			{
+				AUDIO_NextOutput();
+				isNeedKeyUpCheck = true;
+			}
+#endif
 			else if (chkKey == KEY_SIDE1 || chkKey == KEY_SIDE2)
 			{
 				//UP 1Mhz

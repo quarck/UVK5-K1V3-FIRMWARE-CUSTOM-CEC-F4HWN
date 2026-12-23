@@ -1723,6 +1723,9 @@ static uint8_t app_launch(uint8_t slot)
     app_entry_t entry = (app_entry_t)(((uint32_t)ws + h.entry_off) | 1u);
     app_cyc_base = APP_CYC_DIAGNOSTIC_START - app_cycles_raw();
     entry(&app_api);
+#ifdef ENABLE_BT_AUDIO
+    AUDIO_ApplyOutput();   /* some apps drive PC13 as the flashlight */
+#endif
 
     /* A capture the app left open must not keep PA4 and the DAC. */
     app_af_capture_close();

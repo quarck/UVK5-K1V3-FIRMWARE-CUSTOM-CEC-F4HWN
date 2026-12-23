@@ -1423,6 +1423,7 @@ void APP_Update(void)
     {
         if(gSetting_set_tot >= 2)
         {
+#ifndef ENABLE_BT_AUDIO   // no flashlight: PC13 enables the Bluetooth module
             if (gEeprom.BACKLIGHT_TIME == 0) {
                 if (gBlinkCounter == 0 || gBlinkCounter == 250)
                 {
@@ -1430,6 +1431,7 @@ void APP_Update(void)
                 }
             }
             else
+#endif
             {
                 if (gBlinkCounter == 0)
                 {
