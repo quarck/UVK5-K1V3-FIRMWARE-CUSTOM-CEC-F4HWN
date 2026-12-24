@@ -42,11 +42,11 @@ void AUDIO_ApplyOutput(void)
 {
     if (gAudioOutput == AUDIO_OUTPUT_SPEAKER)
     {
-        GPIO_SetOutputPin(GPIO_PIN_BT_EN_N);
+        GPIO_ResetOutputPin(GPIO_PIN_BT_EN);
     }
     else
     {
-        GPIO_ResetOutputPin(GPIO_PIN_BT_EN_N);
+        GPIO_SetOutputPin(GPIO_PIN_BT_EN);
     }
 
     if (sAudioPathOn && gAudioOutput != AUDIO_OUTPUT_BLUETOOTH)

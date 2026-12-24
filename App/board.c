@@ -126,8 +126,8 @@ void BOARD_GPIO_Init(void)
     LL_GPIO_Init(GPIOB, &InitStruct);
 
 #ifdef ENABLE_BT_AUDIO
-    // Bluetooth EN (active low): PC13, kept off until the settings are loaded
-    LL_GPIO_SetOutputPin(GPIOC, LL_GPIO_PIN_13);
+    // Bluetooth enable (active high): PC13, kept off until the settings are loaded
+    LL_GPIO_ResetOutputPin(GPIOC, LL_GPIO_PIN_13);
 #endif
     // TODO: conditional compile per ENABLE_FLASHLIGHT
     // Flashlight: PC13

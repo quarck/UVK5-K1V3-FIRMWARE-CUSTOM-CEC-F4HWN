@@ -42,7 +42,7 @@ built for your exact radio hardware.
 
 ## Bluetooth audio output
 
-For radios with a Bluetooth module whose active-low `EN` is wired to PC13 (the
+For radios with a Bluetooth module whose enable, active high, is wired to PC13 (the
 former flashlight pin). Assign `AUDIO OUTPUT` to `F1Long` or `F2Long`; each long
 press, in HF mode too, selects the speaker (`SPKR`), both (`BT+SP`) or Bluetooth
 only (`BTONL`). The status bar shows the current output in place of the CECHWN
