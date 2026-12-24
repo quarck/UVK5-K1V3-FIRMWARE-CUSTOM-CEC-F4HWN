@@ -53,6 +53,9 @@
 #ifdef ENABLE_CEC
     #include "ceccommon.h"
 #endif
+#ifdef ENABLE_FEAT_F4HWN_APRS
+    #include "app/aprs.h"
+#endif
 #include <stdlib.h>
 
 // Full VFO backup for restore on EXIT
@@ -142,7 +145,14 @@ static void processFKeyFunction(const KEY_Code_t Key, const bool beep)
     switch (Key) {
         case KEY_0:
 #ifdef ENABLE_CEC
+            // HF mode has its own loop and audio: no APRS sampling meanwhile
+#ifdef ENABLE_FEAT_F4HWN_APRS
+            APRS_Suspend();
+#endif
             CEC_Radio_Work();
+#ifdef ENABLE_FEAT_F4HWN_APRS
+            APRS_Resume(false);
+#endif
 #else
             #ifdef ENABLE_FMRADIO
                 ACTION_FM();

@@ -8,7 +8,7 @@
 #ifdef ENABLE_FEAT_F4HWN_OVERLAY_APPS
 #include "apps/app_overlay.h"
 #endif
-const uint16_t size_content = sizeof ssb_patch_content; // See ssb_patch_content.h
+const uint16_t size_content = sizeof ssb_patch_asset + sizeof ssb_patch_content; // See ssb_patch_content.h
 const uint16_t cmd_0x15_size = sizeof cmd_0x15;         // Array of lines where the 0x15 command occurs in the patch content.
 
 
@@ -831,7 +831,7 @@ void SetSI4735Mode(uint8_t newMode)
 			//SI4735_setup1(resetPin, 0, defaultFunction, SI473X_ANALOG_AUDIO, XOSCEN_CRYSTAL, 0);
 
 			delay(10);
-			SI4735_loadCompressedPatch(ssb_patch_content, size_content, cmd_0x15, cmd_0x15_size, 1);
+			SI4735_loadCompressedPatch(SSB_PatchLine, size_content, cmd_0x15, cmd_0x15_size, 1);
 			delay(10);
 
 		}

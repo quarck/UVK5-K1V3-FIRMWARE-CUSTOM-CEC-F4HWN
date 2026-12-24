@@ -3545,14 +3545,15 @@ bool downloadPatch(const uint8_t *ssb_patch_content, const uint16_t ssb_patch_co
  * @see  patch_ssb_compressed.h, patch_init.h, patch_full.h
  * @see  SI47XX_03_ALL_IN_ONE_NEW_INTERFACE_V15.ino
  * @see  SI47XX_09_NOKIA_5110/ALL_IN_ONE_7_BUTTONS/ALL_IN_ONE_7_BUTTONS.ino
- * @param ssb_patch_content         point to array of bytes content patch.
+ * @param patchLine                 copies the 7 bytes of a patch line to dst
  * @param ssb_patch_content_size    array size (number of bytes). The maximum size allowed for a patch is 15856 bytes
  * @param cmd_0x15                  Array of lines where the first byte of each patch content line is 0x15
  * @param cmd_0x15_size             Array size
  */
-bool downloadCompressedPatch(const uint8_t *ssb_patch_content, const uint16_t ssb_patch_content_size, const uint16_t *cmd_0x15, const int16_t cmd_0x15_size)
+bool downloadCompressedPatch(void (*patchLine)(uint16_t line, uint8_t *dst), const uint16_t ssb_patch_content_size, const uint16_t *cmd_0x15, const int16_t cmd_0x15_size)
 {
-    uint8_t cmd, content;
+    uint8_t cmd;
+    uint8_t line[7];
     uint16_t command_line = 0;
     // Send patch to the SI4735 device
     for (uint16_t offset = 0; offset < ssb_patch_content_size; offset += 7)
@@ -3568,13 +3569,12 @@ bool downloadCompressedPatch(const uint8_t *ssb_patch_content, const uint16_t ss
                 break;
             }
         }
+        patchLine(command_line, line);
         Wire_BeginTransmission(deviceAddress);
         Wire_Write(cmd);
         for (uint16_t i = 0; i < 7; i++)
         {
-            //content = pgm_read_byte_near(ssb_patch_content + (i + offset));
-            content = ssb_patch_content[(i + offset)];
-            Wire_Write(content);
+            Wire_Write(line[i]);
         }
         Wire_EndTransmission();
         delayMicroseconds(MIN_DELAY_WAIT_SEND_LOOP); // Need check the minimum value
@@ -3621,12 +3621,12 @@ void loadPatch(const uint8_t *ssb_patch_content, const uint16_t ssb_patch_conten
  * @param cmd_0x15_size             Array size
  * @param ssb_audiobw              SSB Audio bandwidth; 0 = 1.2kHz (default); 1=2.2kHz; 2=3kHz; 3=4kHz; 4=500Hz; 5=1kHz.
  */
-void SI4735_loadCompressedPatch(const uint8_t *ssb_patch_content, const uint16_t ssb_patch_content_size, const uint16_t *cmd_0x15, const int16_t cmd_0x15_size, uint8_t ssb_audiobw)
+void SI4735_loadCompressedPatch(void (*patchLine)(uint16_t line, uint8_t *dst), const uint16_t ssb_patch_content_size, const uint16_t *cmd_0x15, const int16_t cmd_0x15_size, uint8_t ssb_audiobw)
 {
     queryLibraryId();
     patchPowerUp();
     delay(50);
-    downloadCompressedPatch(ssb_patch_content, ssb_patch_content_size, cmd_0x15, cmd_0x15_size);
+    downloadCompressedPatch(patchLine, ssb_patch_content_size, cmd_0x15, cmd_0x15_size);
     // Parameters
     // AUDIOBW - SSB Audio bandwidth; 0 = 1.2kHz (default); 1=2.2kHz; 2=3kHz; 3=4kHz; 4=500Hz; 5=1kHz;
     // SBCUTFLT SSB - side band cutoff filter for band passand low pass filter ( 0 or 1)

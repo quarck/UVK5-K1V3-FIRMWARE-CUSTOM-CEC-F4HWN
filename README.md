@@ -15,10 +15,16 @@ version is **v8.1**. It is not intended for the UV-K5 V1.
 - CW receive tone selection from 300 to 1100 Hz with `SetCW`.
 - Normal-VFO demodulation selection (`SetDemo`) and selectable 16, 48 or
   72 MHz CPU clock (`SetCLK`).
-- Audio output selection for radios with a Bluetooth module whose active-low
-  `EN` is wired to PC13 (the former flashlight pin): speaker (`SPKR`), both
+- Audio output selection for radios with a Bluetooth module whose active-high
+  enable is wired to PC13 (the former flashlight pin): speaker (`SPKR`), both
   (`BT+SP`) or Bluetooth only (`BTONL`). Assign `AUDIO OUTPUT` to `F1Long` or
-  `F2Long`; the status bar shows the current output, kept across power-off.
+  `F2Long`. The choice is kept across power-off, and the enable is high only
+  while there is audio to play.
+- Keypad lock that covers every key, PTT and side keys included; hold `F` to
+  unlock. It does not exist inside HF mode and the overlay apps.
+- Background APRS reception (`AprsRx`, `AprsAk` and `AprsBn` menus, off by
+  default), paused in HF mode. The APRS app shows and sends the messages.
+- No VOX, to make room in flash.
 - CECHWN status-bar and menu styling, plus the F4HWN overlay-app platform.
 - F4HWN Spectrum analyzer launched with `F` + `5` after installing its overlay
   app. The resident analyzer is disabled to keep the firmware within the
@@ -43,6 +49,10 @@ build/CECHWN/f4hwn.cechwn.bin
 
 ## Build and install the Spectrum app
 
+It draws one bar per measured bin and starts at 128 bins of 12.5 kHz. In manual dB
+a dotted outline holds the maximum of the last 5 to 10 seconds. Hold `MENU` in it
+for the key reference.
+
 The Spectrum analyzer is a separately installed overlay app. Building it with
 the repository helper requires Docker:
 
@@ -56,6 +66,8 @@ connection (replace `COMx` with the radio's port):
 ```sh
 python App/apps/install_app.py COMx build/Apps/Spectrum.app --verify
 ```
+
+The APRS app is built and installed the same way (`./compile-app.sh aprs`).
 
 The installer requires Python's `pyserial` package. Once installed, open the
 Spectrum analyzer with `F` + `5`.
