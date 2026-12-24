@@ -267,6 +267,8 @@ static void render(void)
         if (sp_leaf(SP_LEAF_CURVE)) sp_curve_render(SP);
     } else if (view == SP_VIEW_STILL) {
         if (sp_leaf(SP_LEAF_STILL)) sp_still_render(SP);
+    } else if (view == SP_VIEW_HELP) {
+        if (sp_leaf(SP_LEAF_LIFE)) sp_help_render(SP);
     } else if (sp_leaf(SP_LEAF_INPUT)) sp_input_render(SP);
     SP->A->viewer_update();
     SP->redraw = false;
@@ -276,6 +278,8 @@ static void handle_key(uint8_t key, bool held)
 {
     if (SP->view == SP_VIEW_SPECTRUM) {
         if (sp_leaf(SP_LEAF_KEYS)) sp_key_handle(SP, key, held);
+    } else if (SP->view == SP_VIEW_HELP) {
+        if (sp_leaf(SP_LEAF_LIFE)) sp_help_key(SP, key, held);
     } else if (sp_leaf(SP_LEAF_INPUT)) {
         sp_aux_key_handle(SP, key, held);
     }

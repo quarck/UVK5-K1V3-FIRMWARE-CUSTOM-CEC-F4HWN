@@ -1,25 +1,6 @@
 /* AUX leaf: STILL/input keys and the frequency-entry renderer. */
 #include "spectrum_app.h"
 
-#define CFG_MAGIC 0x5053u
-typedef struct {
-    uint16_t magic; uint8_t packed; uint8_t flags;
-    uint8_t db_code; uint8_t trigger; uint16_t reserved;
-} config_t;
-
-static void save(spectrum_state_t *s)
-{
-    config_t c = {
-        CFG_MAGIC,
-        (uint8_t)((s->settings.step_index << 4) | (s->settings.step_count << 2) | s->settings.listen_bw),
-        (uint8_t)(s->settings.manual | (s->settings.sensitivity << 1)),
-        (uint8_t)((s->settings.db_max + 130) / 5),
-        s->settings.trigger == SP_RSSI_INVALID ? 0xFFu : (uint8_t)s->settings.trigger,
-        0u,
-    };
-    s->A->cfg_save((const uint8_t *)&c, sizeof(c)); sp_text_changed();
-}
-
 static uint16_t dbm_rssi(spectrum_state_t *s, int32_t dbm)
 {
     return (uint16_t)((dbm + 160 - s->radio.dbm_corr) * 2);
@@ -82,7 +63,7 @@ static bool common(spectrum_state_t *s, uint8_t key)
         s->settings.backlight = !s->settings.backlight;
         (void)s->A->radio_ctl(APP_RADIO_BRIGHTNESS, s->settings.backlight, NULL);
     } else return false;
-    save(s); return true;
+    sp_text_changed(); return true;
 }
 
 static void reset_input(spectrum_state_t *s)

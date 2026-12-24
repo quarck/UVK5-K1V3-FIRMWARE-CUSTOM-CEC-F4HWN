@@ -56,8 +56,7 @@ void sp_runtime_restart(spectrum_state_t *s)
         (void)s->A->radio_ctl(APP_RADIO_RX_PATH, s->scan.f, NULL);
         s->scan_reg30 = s->A->bk_read(REG_30) & (uint16_t)~AF_DAC_ENABLE;
         reset_peak(s); sp_toggle_rx(false); s->prevent_key = true;
-        sp_memset(s->peak_y, SP_PEAK_NONE, sizeof(s->peak_y));
-        sp_memzero(s->peak_age, sizeof(s->peak_age));
+        s->hold_reset = true;
         s->rearm_scan = false; sp_text_changed();
     }
     s->new_scan = false;

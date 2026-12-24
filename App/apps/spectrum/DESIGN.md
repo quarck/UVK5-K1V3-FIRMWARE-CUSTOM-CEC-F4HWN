@@ -37,10 +37,9 @@ render (every 20 ticks) together exceed the 4 KiB overlay. A leaf swap costs
   2. KEYS: OnKeyDownCommon + OnKeyDown + ResetSpectrumToDefaults.
   3. STILL: RenderStill (RSSI meter, gain menu).
   4. INPUT (aux): OnKeyDownStill, frequency input render + keys.
-  5. LIFE: the whole start-up (defaults, cfg_load or, on the first run, the 8
-     bytes at 0x00A148 read with sys_storage_read, register backup, the
+  5. LIFE: the whole start-up (defaults, nothing saved; register backup, the
      original init order ToggleRX(false) -> RADIO_SetModulation ->
-     SetFilterBandwidth -> RearmRuntimeState), then on exit cfg_save, register
+     SetFilterBandwidth -> RearmRuntimeState), then on exit register
      restore and DeInit. Keeping it out of the root leaves the root its margin.
   6. RUNTIME: scan restart, peak/auto-trigger decision, completed-sweep
      finalization, listen measurement (squelch close, CSS tail). These are

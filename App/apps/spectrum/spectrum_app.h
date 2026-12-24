@@ -9,7 +9,8 @@
 
 #define SP_WIDTH 128u
 #define SP_RSSI_INVALID 0xFFFFu
-#define SP_PEAK_NONE 0xFFu
+#define SP_ROW_NONE 0xFFu        /* nothing measured or held in this bin */
+#define SP_HOLD_MS 5000u
 #define SP_DRAW_TOP 8u
 #define SP_DRAW_BOTTOM 40u
 #define SP_BLACKLIST_LEN 15u
@@ -26,7 +27,7 @@ enum {
     SP_LEAF_COUNT
 };
 
-enum { SP_VIEW_SPECTRUM, SP_VIEW_INPUT, SP_VIEW_STILL };
+enum { SP_VIEW_SPECTRUM, SP_VIEW_INPUT, SP_VIEW_STILL, SP_VIEW_HELP };
 enum { SP_AUTO_WEAK, SP_AUTO_NORMAL, SP_AUTO_STRONG, SP_AUTO_COUNT };
 
 typedef struct {
@@ -87,8 +88,12 @@ typedef struct spectrum_state {
     uint16_t interlace_phase;
     uint16_t status_timer;
 
-    uint8_t peak_y[SP_WIDTH];
-    uint8_t peak_age[SP_WIDTH / 2u];
+    /* Max-hold outline (manual dB): the strongest row of each bin since the
+     * open 5 s bucket started, and over the bucket before it. */
+    uint32_t hold_ms;
+    int16_t hold_max;                /* db_max those rows were drawn with */
+    uint8_t hold_open[SP_WIDTH];
+    uint8_t hold_closed[SP_WIDTH];
     uint8_t text_cache[3][SP_WIDTH]; /* framebuffer pages 0, 1 and 6 */
     char channel_name[11];
     uint8_t input_digits[10];
@@ -107,6 +112,7 @@ typedef struct spectrum_state {
     uint8_t listen_low;
     uint8_t manual_db_sweeps;
     uint8_t render_timer;
+    uint8_t help_page;
     int8_t resume_dir;
 
     bool running;
@@ -119,6 +125,7 @@ typedef struct spectrum_state {
     bool new_scan;
     bool rearm_scan;
     bool prevent_key;
+    bool hold_reset;
     bool redraw;
     bool redraw_status;
     bool text_dirty;
@@ -154,6 +161,8 @@ void sp_aux_key_handle(spectrum_state_t *s, uint8_t key, bool held);
 void sp_still_render(spectrum_state_t *s);
 void sp_input_render(spectrum_state_t *s);
 bool sp_life(spectrum_state_t *s, bool entering);
+void sp_help_render(spectrum_state_t *s);
+void sp_help_key(spectrum_state_t *s, uint8_t key, bool held);
 void sp_runtime_restart(spectrum_state_t *s);
 bool sp_runtime_peak(spectrum_state_t *s);
 void sp_runtime_finish(spectrum_state_t *s);

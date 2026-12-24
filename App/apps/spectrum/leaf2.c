@@ -1,26 +1,6 @@
 /* KEYS leaf: common and spectrum-view controls. */
 #include "spectrum_app.h"
 
-#define CFG_MAGIC 0x5053u
-typedef struct {
-    uint16_t magic; uint8_t packed; uint8_t flags;
-    uint8_t db_code; uint8_t trigger; uint16_t reserved;
-} config_t;
-
-static void persistent(spectrum_state_t *s)
-{
-    config_t c;
-    c.magic = CFG_MAGIC;
-    c.packed = (uint8_t)((s->settings.step_index << 4) |
-                         (s->settings.step_count << 2) | s->settings.listen_bw);
-    c.flags = (uint8_t)(s->settings.manual | (s->settings.sensitivity << 1));
-    c.db_code = (uint8_t)((s->settings.db_max + 130) / 5);
-    c.trigger = s->settings.trigger == SP_RSSI_INVALID ? 0xFFu : (uint8_t)s->settings.trigger;
-    c.reserved = 0u;
-    s->A->cfg_save((const uint8_t *)&c, sizeof(c));
-    sp_text_changed();
-}
-
 static uint16_t dbm_rssi(spectrum_state_t *s, int32_t dbm)
 {
     return (uint16_t)((dbm + 160 - s->radio.dbm_corr) * 2);
@@ -60,23 +40,6 @@ static void request_scan(spectrum_state_t *s)
     reset_blacklist(s); sp_relaunch();
 }
 
-static void reset_defaults(spectrum_state_t *s)
-{
-    s->settings.step_index = 12u; s->settings.step_count = 1u;
-    s->settings.listen_bw = 0u; s->settings.modulation = s->radio.modulation;
-    s->settings.manual = 0u; s->settings.sensitivity = SP_AUTO_NORMAL;
-    s->settings.trigger = SP_RSSI_INVALID; s->settings.db_min = -128;
-    s->settings.db_max = -97; s->monitor = false; s->lock_agc = false;
-    s->auto_floor = SP_RSSI_INVALID; s->scan_from_left = true;
-    s->rssi_smooth = 0u; s->manual_db_sweeps = 0u;
-    s->listen_low = 0u; s->listen_prev = SP_RSSI_INVALID;
-    s->settings.move_step = (uint32_t)sp_steps() * sp_step() / 2u;
-    (void)s->A->radio_ctl(APP_RADIO_MODULATION, s->settings.modulation, NULL);
-    (void)s->A->radio_ctl(APP_RADIO_FILTER, s->settings.listen_bw, NULL);
-    sp_memzero(s->rssi_history, sizeof(s->rssi_history));
-    request_scan(s); persistent(s);
-}
-
 static bool common(spectrum_state_t *s, uint8_t key)
 {
     if (key == APP_KEY_3 || key == APP_KEY_9) {
@@ -108,7 +71,7 @@ static bool common(spectrum_state_t *s, uint8_t key)
         s->settings.backlight = !s->settings.backlight;
         (void)s->A->radio_ctl(APP_RADIO_BRIGHTNESS, s->settings.backlight, NULL);
     } else return false;
-    persistent(s); return true;
+    sp_text_changed(); return true;
 }
 
 static void start_input(spectrum_state_t *s)
@@ -120,11 +83,12 @@ static void start_input(spectrum_state_t *s)
 
 void sp_key_handle(spectrum_state_t *s, uint8_t key, bool held)
 {
-    if (key == APP_KEY_MENU && held) { reset_defaults(s); return; }
+    if (key == APP_KEY_MENU && held) { s->help_page = 0u; enter(s, SP_VIEW_HELP); return; }
     if (key == APP_KEY_MENU) {
         s->settings.manual = !s->settings.manual;
         if (!s->settings.manual) s->settings.trigger = SP_RSSI_INVALID;
-        persistent(s); return;
+        s->hold_reset = true;          /* nothing was drawn while in auto */
+        sp_text_changed(); return;
     }
     if (common(s, key)) return;
     if (key == APP_KEY_EXIT) { s->running = false; return; }
@@ -132,14 +96,14 @@ void sp_key_handle(spectrum_state_t *s, uint8_t key, bool held)
         if (key == APP_KEY_1) s->settings.step_index = s->settings.step_index < 14u ? s->settings.step_index + 1u : 0u;
         else s->settings.step_index = s->settings.step_index ? s->settings.step_index - 1u : 14u;
         s->settings.move_step = (uint32_t)sp_steps() * sp_step() / 2u;
-        request_scan(s); persistent(s); return;
+        request_scan(s); return;
     }
     if (key == APP_KEY_2 || key == APP_KEY_8) {
         const uint32_t d = (uint32_t)sp_step() * 4u;
         if (key == APP_KEY_2 && s->settings.move_step < 200000u) s->settings.move_step += d;
         if (key == APP_KEY_8 && s->settings.move_step > 10000u) s->settings.move_step -= d;
         s->A->delay_ms(100u);
-        persistent(s); return;
+        sp_text_changed(); return;
     }
     if (key == APP_KEY_UP || key == APP_KEY_DOWN) {
         const int8_t dir = s->A->nav_dir(key);   /* honours the SetNav setting */
@@ -167,7 +131,7 @@ void sp_key_handle(spectrum_state_t *s, uint8_t key, bool held)
     if (key == APP_KEY_4 && !s->radio.scan_start) {
         s->settings.step_count = s->settings.step_count ? s->settings.step_count - 1u : 3u;
         s->settings.move_step = (uint32_t)sp_steps() * sp_step() / 2u;
-        request_scan(s); persistent(s); return;
+        request_scan(s); return;
     }
     if (key == APP_KEY_PTT) {
         s->scan.i = s->peak.i; s->scan.f = s->peak.f; s->scan.rssi = s->peak.rssi;

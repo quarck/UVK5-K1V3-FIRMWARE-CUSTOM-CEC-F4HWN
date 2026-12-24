@@ -5,7 +5,7 @@ set -euo pipefail
 
 APP="$(basename "$PWD")"
 APP_NAME="Spectrum"
-APP_VER="1.0"
+APP_VER="1.1"
 APP_API_MIN=5
 APP_VMA=${APP_VMA:-0x20000280}
 LEAF_WIN_SIZE=0x630                 # 1584 B: root <= 2512 B (4096 - window)

@@ -1,8 +1,6 @@
-/* CURVE leaf: steady-state spectrum renderer. */
+/* CURVE leaf: steady-state spectrum renderer: one solid bar per measured bin,
+ * and in manual dB a dotted outline of the last 5 to 10 s maximum. */
 #include "spectrum_app.h"
-
-#define SKIP 0xFFu
-#define PEAK_DELAY 15u
 
 static void pixel(spectrum_state_t *s, uint8_t x, uint8_t y)
 {
@@ -30,89 +28,46 @@ static uint8_t rssi_y(spectrum_state_t *s, uint16_t rssi)
     return (uint8_t)(SP_DRAW_BOTTOM - ((uint16_t)linear + compressed) / 2u);
 }
 
-static uint16_t sample(spectrum_state_t *s, uint8_t bars, uint16_t pos)
+/* Nearest neighbour on purpose: a column shows the bin it falls in, never a
+ * value interpolated between two of them. */
+static uint8_t bin_of(uint8_t bars, uint8_t x)
 {
-    uint8_t i = (uint8_t)(pos >> 8), frac = (uint8_t)pos;
-    if (i >= bars - 1u) { i = (uint8_t)(bars - 1u); frac = 0u; }
-    const uint16_t a = s->rssi_history[i];
-    const uint16_t b = s->rssi_history[i + 1u < bars ? i + 1u : i];
-    const bool bad_a = !a || a == SP_RSSI_INVALID;
-    const bool bad_b = !b || b == SP_RSSI_INVALID;
-    if (bad_a && bad_b) return SP_RSSI_INVALID;
-    if (bad_a) return b;
-    if (bad_b) return a;
-    return (uint16_t)(((uint32_t)a * (256u - frac) + (uint32_t)b * frac) >> 8);
+    return (uint8_t)(((uint16_t)x * bars) >> 7);
 }
 
-static void build_top(spectrum_state_t *s, uint8_t top[SP_WIDTH])
+/* The screen row of each bin, and the hold buckets. */
+static void build_rows(spectrum_state_t *s, uint8_t row[SP_WIDTH], uint8_t bars)
 {
-    uint16_t count = sp_steps();
-    const uint8_t bars = count > SP_WIDTH ? SP_WIDTH : (uint8_t)count;
-    if (!bars) { sp_memset(top, SKIP, SP_WIDTH); return; }
-    if (bars == 1u) {
-        const uint8_t y = (!s->rssi_history[0] || s->rssi_history[0] == SP_RSSI_INVALID)
-            ? SKIP : rssi_y(s, s->rssi_history[0]);
-        sp_memset(top, y, SP_WIDTH); return;
+    const uint32_t now = s->A->ticks_ms();
+    if (s->hold_reset || s->hold_max != s->settings.db_max) {
+        /* Rows mean nothing once the window or the top of the scale moves.
+         * db_min moves with the noise floor at each sweep: not watched. */
+        sp_memset(s->hold_open, SP_ROW_NONE, SP_WIDTH);
+        sp_memset(s->hold_closed, SP_ROW_NONE, SP_WIDTH);
+        s->hold_max = s->settings.db_max; s->hold_ms = now;
+        s->hold_reset = false;
+    } else if (now - s->hold_ms >= SP_HOLD_MS) {
+        sp_memcpy(s->hold_closed, s->hold_open, SP_WIDTH);
+        sp_memset(s->hold_open, SP_ROW_NONE, SP_WIDTH);
+        s->hold_ms = now;
     }
-    const uint16_t step = (uint16_t)(((uint16_t)(bars - 1u) << 8) / 127u);
-    for (uint8_t x = 0; x < SP_WIDTH; x++) {
-        const uint16_t r = sample(s, bars, (uint16_t)x * step);
-        top[x] = r == SP_RSSI_INVALID ? SKIP : rssi_y(s, r);
-    }
-    if (!s->settings.manual) {
-        uint8_t prev = top[0];
-        for (uint8_t x = 1u; x < 127u; x++) {
-            const uint8_t cur = top[x], next = top[x + 1u];
-            if (cur == SKIP) { prev = cur; continue; }
-            uint16_t sum = cur; uint8_t n = 1u;
-            if (prev != SKIP) { sum += prev; n++; }
-            if (next != SKIP) { sum += next; n++; }
-            prev = cur; top[x] = (uint8_t)((sum + n / 2u) / n);
-        }
+    for (uint8_t i = 0; i < bars; i++) {
+        const uint16_t r = s->rssi_history[i];
+        row[i] = (!r || r == SP_RSSI_INVALID) ? SP_ROW_NONE : rssi_y(s, r);
+        if (row[i] < s->hold_open[i]) s->hold_open[i] = row[i];
     }
 }
 
-static void crest(const uint8_t *a, uint8_t x, uint8_t *top, uint8_t *bottom)
-{
-    const uint8_t y = a[x]; *top = y; *bottom = y;
-    if (x && a[x - 1u] != SKIP) {
-        const uint8_t m = (uint8_t)((y + a[x - 1u] + 1u) >> 1);
-        if (m < *top) *top = m;
-        if (m > *bottom) *bottom = m;
-    }
-    if (x < 127u && a[x + 1u] != SKIP) {
-        const uint8_t m = (uint8_t)((y + a[x + 1u] + 1u) >> 1);
-        if (m < *top) *top = m;
-        if (m > *bottom) *bottom = m;
-    }
-}
-
-static void curve(spectrum_state_t *s, const uint8_t top[SP_WIDTH])
+static void draw_bars(spectrum_state_t *s, const uint8_t row[SP_WIDTH], uint8_t bars)
 {
     for (uint8_t x = 0; x < SP_WIDTH; x++) {
-        const uint8_t y = top[x];
-        if (y == SKIP) { s->peak_y[x] = SP_PEAK_NONE; continue; }
-        if (s->peak_y[x] == SP_PEAK_NONE || y <= s->peak_y[x]) {
-            s->peak_y[x] = y; s->peak_age[x >> 1] = 0u;
-        } else if (s->peak_age[x >> 1] < PEAK_DELAY) {
-            if (!(x & 1u)) s->peak_age[x >> 1]++;
-        } else {
-            const uint8_t p = (uint8_t)(s->peak_y[x] + 2u);
-            s->peak_y[x] = p <= SP_DRAW_BOTTOM ? p : SP_PEAK_NONE;
-        }
-    }
-    for (uint8_t x = 0; x < SP_WIDTH; x++) {
-        if (top[x] != SKIP) {
-            uint8_t a, b; crest(top, x, &a, &b);
-            for (uint8_t y = a; y <= b; y++) pixel(s, x, y);
-            for (uint8_t y = (uint8_t)(b + 1u); y <= SP_DRAW_BOTTOM; y++)
-                if (!((x + y) & 1u)) pixel(s, x, y);
-        }
-        if (s->peak_y[x] != SP_PEAK_NONE) {
-            uint8_t a, b; crest(s->peak_y, x, &a, &b);
-            for (uint8_t y = a; y <= b; y++)
-                if (!((x + y) & 1u)) pixel(s, x, y);
-        }
+        const uint8_t i = bin_of(bars, x), top = row[i];
+        if (top != SP_ROW_NONE)
+            for (uint8_t y = top; y <= SP_DRAW_BOTTOM; y++) pixel(s, x, y);
+        if (!s->settings.manual) continue;
+        const uint8_t a = s->hold_open[i], b = s->hold_closed[i];
+        const uint8_t h = a < b ? a : b;
+        if (h < top && !((x + h) & 1u)) pixel(s, x, h);
     }
 }
 
@@ -139,19 +94,7 @@ static void ticks(spectrum_state_t *s)
     }
 }
 
-static bool occupied(spectrum_state_t *s, const uint8_t top[SP_WIDTH],
-                     uint8_t x, uint8_t y)
-{
-    const uint8_t first = x ? (uint8_t)(x - 1u) : x;
-    const uint8_t last = x < 127u ? (uint8_t)(x + 1u) : x;
-    for (uint8_t n = first; n <= last; n++) {
-        if (top[n] != SKIP && top[n] <= y + 1u) return true;
-        if (s->peak_y[n] != SP_PEAK_NONE && s->peak_y[n] <= y + 1u) return true;
-    }
-    return false;
-}
-
-static void trigger(spectrum_state_t *s, const uint8_t top[SP_WIDTH])
+static void trigger(spectrum_state_t *s, const uint8_t row[SP_WIDTH], uint8_t bars)
 {
     if (s->settings.trigger == SP_RSSI_INVALID || s->monitor) return;
     const uint8_t y = rssi_y(s, s->settings.trigger);
@@ -159,7 +102,7 @@ static void trigger(spectrum_state_t *s, const uint8_t top[SP_WIDTH])
     const uint8_t step_w = (uint8_t)((major >= 100u ? 7u : major >= 10u ? 6u : 5u) * 4u);
     const uint8_t bw_w = s->settings.listen_bw ? 20u : 12u;
     for (uint8_t x = 0; x < SP_WIDTH; x += 2u) {
-        if (occupied(s, top, x, y)) continue;
+        if (row[bin_of(bars, x)] <= y + 1u) continue;
         if (y <= 12u && (x < step_w + 2u || x >= 126u - bw_w)) continue;
         if (s->A->fb[y >> 3][x] & (uint8_t)(1u << (y & 7u))) continue;
         pixel(s, x, y);
@@ -168,10 +111,11 @@ static void trigger(spectrum_state_t *s, const uint8_t top[SP_WIDTH])
 
 void sp_curve_render(spectrum_state_t *s)
 {
-    uint8_t top[SP_WIDTH];
-    s->A->display_clear();
-    build_top(s, top); ticks(s);
+    uint8_t row[SP_WIDTH];
     const uint16_t count = sp_steps();
+    const uint8_t bars = count > SP_WIDTH ? SP_WIDTH : (uint8_t)count;
+    s->A->display_clear();
+    build_rows(s, row, bars); ticks(s);
     const uint8_t x = count > 1u ? (uint8_t)((uint32_t)128u * s->peak.i / (count - 1u)) : 0u;
     for (int8_t d = -2; d <= 2; d++) {
         const int16_t q = (int16_t)x + d;
@@ -180,11 +124,11 @@ void sp_curve_render(spectrum_state_t *s)
             s->A->fb[5][q] |= (uint8_t)((0x78u << shift) & 0x78u);
         }
     }
-    curve(s, top);
+    draw_bars(s, row, bars);
     for (uint8_t q = 0u; q < SP_WIDTH; q++) {
         s->A->fb[0][q] |= s->text_cache[0][q];
         s->A->fb[1][q] |= s->text_cache[1][q];
         s->A->fb[6][q] |= s->text_cache[2][q];
     }
-    trigger(s, top);
+    trigger(s, row, bars);
 }

@@ -29,6 +29,35 @@ if len({len(s) for s in AUTO}) != 1:
 a.table("T_AUTO", AUTO)
 a.const("T_AUTO_CHARS", len(AUTO[0]))
 
+# Key reference (MENU held), T_HELP_ROWS lines a page: 31 characters at most.
+HELP_ROWS = 7
+HELP = [
+    "SPECTRUM KEYS       1/3  UP/DN",
+    "1 / 7   scan step",
+    "2 / 8   frequency move step",
+    "3 / 9   max dB, or sensitivity",
+    "4       bin count 16..128",
+    "5       type in a frequency",
+    "0 / 6   modulation / bandwidth",
+    "SPECTRUM KEYS       2/3  UP/DN",
+    "* / F   squelch level",
+    "UP/DOWN move centre frequency",
+    "SIDE1   blacklist this peak",
+    "SIDE2   backlight",
+    "MENU    auto / manual dB",
+    "M hold  this help",
+    "MONITOR KEYS        3/3  UP/DN",
+    "PTT     listen at the peak",
+    "UP/DOWN frequency, or menu value",
+    "SIDE1   hold the monitor open",
+    "MENU    gain menu LNA / PGA",
+    "EXIT    back, or leave the app",
+    "any key closes this help",
+]
+a.table("T_HELP", HELP)
+a.const("T_HELP_ROWS", HELP_ROWS)
+a.const("T_HELP_PAGES", len(HELP) // HELP_ROWS)
+
 # Gain menu of the STILL view, items 1..3: a record each, the name (NUL
 # padded), then the gain in dB that each value of its REG_13 field selects
 # (LNA short: 2 bits, LNA and PGA: 3 bits). One read per item.
