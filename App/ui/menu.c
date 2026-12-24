@@ -327,14 +327,6 @@ const char gSubMenu_SCRAMBLER[][7] FW_ASSET =
         "ALL"
     };
 
-    const char gSubMenu_SET_LCK[][17] FW_ASSET =
-    {
-        "KEYS",
-        "KEYS\nACTIONS",
-        "KEYS\nPTT",
-        "KEYS\nACTIONS\nPTT"
-    };
-
     const char gSubMenu_SET_MET[][8] FW_ASSET =
     {
         "TINY",
@@ -518,7 +510,7 @@ static const uint8_t CatScan[]    = {
 #endif
 };
 static const uint8_t CatKeys[]    = {
-    MENU_F1SHRT, MENU_F1LONG, MENU_F2SHRT, MENU_F2LONG, MENU_MLONG, MENU_AUTOLK, MENU_SET_LCK,
+    MENU_F1SHRT, MENU_F1LONG, MENU_F2SHRT, MENU_F2LONG, MENU_MLONG, MENU_AUTOLK,
     MENU_SET_KEY,
     MENU_SET_PTT, MENU_1_CALL,
 };
@@ -1776,10 +1768,6 @@ void UI_DisplayMenu(void)
                 FW_ASSETS_STRCPY(String, gSubMenu_OFF_ON, gSubMenuSelection);
             }
             break;
-
-        case MENU_SET_LCK:
-            MENU_SET_CHOICES(gSubMenu_SET_LCK);
-            goto copy_menu_choice;
 
         case MENU_SET_MET:
         case MENU_SET_GUI:

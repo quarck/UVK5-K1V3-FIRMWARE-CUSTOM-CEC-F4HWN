@@ -589,7 +589,6 @@ gEeprom.FreqChannel[1]   = IS_FREQ_CHANNEL(Data16[5]) ? Data16[5] : (FREQ_CHANNE
 #else
         gSetting_set_inv = 0;
 #endif
-        gSetting_set_lck = (Data[2] < SET_LCK_LEN) ? Data[2] : SET_LCK_KEYS;
         gSetting_set_met = (tmp >> 2) & 0x01;
         gSetting_set_gui = (tmp >> 3) & 0x01;
 #ifdef ENABLE_FEAT_F4HWN_SET_FNT
@@ -1258,7 +1257,7 @@ void SETTINGS_SaveSettings(void)
             (gSetting_set_met << 2) |
             (gSetting_set_gui << 3);
 
-    State[2] = gSetting_set_lck;
+    State[2] = 3;   // was SetLck: lock keys, actions and PTT, for a firmware that has it
 #ifdef ENABLE_FEAT_F4HWN_SET_FNT
     State[3] = gSetting_set_fnt;
 #endif

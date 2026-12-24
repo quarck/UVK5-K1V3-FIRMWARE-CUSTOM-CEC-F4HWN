@@ -125,7 +125,6 @@ enum
     MENU_SET_EOT,
     MENU_SET_CTR,
     MENU_SET_INV,
-    MENU_SET_LCK,
     MENU_SET_MET,
     MENU_SET_GUI,
     MENU_SETCLK,
@@ -242,7 +241,6 @@ extern const char            gSubMenu_D_RSP[4][11];
     extern const char        gSubMenu_SET_PWR[7][6];
     extern const char        gSubMenu_SET_PTT[2][8];
     extern const char        gSubMenu_SET_TOT[4][7];
-    extern const char        gSubMenu_SET_LCK[][17];
     extern const char        gSubMenu_SET_MET[2][8];
     extern const char        gSubMenu_SETCLK[3][7];
     extern const char        gSubMenu_SET_CW[9][7];

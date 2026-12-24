@@ -173,19 +173,6 @@ extern enum BacklightOnRxTx_t gSetting_backlight_on_tx_rx;
 
 #ifdef ENABLE_FEAT_F4HWN
     extern uint8_t            gSetting_set_clk;
-    // Keypad lock scope. Values are BOTH a bitmask (ACTIONS/PTT bits tested
-    // individually) AND a contiguous 0..3 menu index: the order must stay
-    // aligned with gSubMenu_SET_LCK[] and any new entry must keep the range
-    // contiguous so that SET_LCK_LEN remains valid as menu bound and EEPROM
-    // range check.
-    enum SET_LCK_t {
-        SET_LCK_KEYS        = 0u,
-        SET_LCK_ACTIONS     = 1u,
-        SET_LCK_PTT         = 2u,
-        SET_LCK_ACTIONS_PTT = SET_LCK_ACTIONS | SET_LCK_PTT,
-        SET_LCK_LEN
-    };
-
     #ifdef ENABLE_FEAT_F4HWN_LOGO_SAV
         enum SET_SAV_t {
             SET_SAV_OFF,
@@ -202,7 +189,6 @@ extern enum BacklightOnRxTx_t gSetting_backlight_on_tx_rx;
     extern uint8_t            gSetting_set_ctr;
     extern bool               gSetting_set_inv;
     extern uint8_t            gSetting_set_eot;
-    extern uint8_t            gSetting_set_lck;
     extern bool               gSetting_set_met;
     extern bool               gSetting_set_gui;
     #ifdef ENABLE_FEAT_F4HWN_SET_FNT

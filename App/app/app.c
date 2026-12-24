@@ -1623,7 +1623,23 @@ void CheckKeys(void)
     const bool serialConfigInProgress = SerialConfigInProgress();
 
 #ifdef ENABLE_FEAT_F4HWN
-    const bool isPressed = GPIO_IsPttPressed() && !serialConfigInProgress;
+    // PTT is dead while the keypad is locked. A press made while locked stays
+    // ignored until it is released, so unlocking cannot start a transmission.
+    // A transmission already running when the lock engages can still be ended.
+    static bool pttLockedOut;
+    const bool  pttDown = GPIO_IsPttPressed();
+
+    if (!pttDown)
+    {
+        pttLockedOut = false;
+    }
+    else if (gEeprom.KEY_LOCK && !pttLockedOut && !gPttIsPressed && gCurrentFunction != FUNCTION_TRANSMIT)
+    {
+        pttLockedOut = true;
+        ProcessKey(KEY_PTT, true, false);   // only shows that the keypad is locked
+    }
+
+    const bool isPressed = pttDown && !pttLockedOut && !serialConfigInProgress;
 #else
     const bool isPressed = !GPIO_CheckBit(&GPIOC->DATA, GPIOC_PIN_PTT) && !serialConfigInProgress;
 #endif
@@ -2410,7 +2426,7 @@ static void ProcessKey(KEY_Code_t Key, bool bKeyPressed, bool bKeyHeld)
             BACKLIGHT_TurnOn();
         }
 
-        if (Key == KEY_EXIT && bKeyHeld
+        if (Key == KEY_EXIT && bKeyHeld && !gEeprom.KEY_LOCK
 #ifdef ENABLE_FEAT_F4HWN_ACTION_PICKER
             && gActionPickerKey == 0
 #endif
@@ -2460,16 +2476,12 @@ static void ProcessKey(KEY_Code_t Key, bool bKeyPressed, bool bKeyHeld)
 #endif
 
 
-#ifdef ENABLE_FEAT_F4HWN // Disable PTT if KEY_LOCK
-    bool lck_condition = (gEeprom.KEY_LOCK || lowBatPopup) && gCurrentFunction != FUNCTION_TRANSMIT;
+    // The keypad lock covers every key, PTT and side keys included; only F held
+    // gets through, to unlock. The low battery popup leaves PTT alone, and a PTT
+    // release always passes.
+    const bool pttPasses = Key == KEY_PTT && (!gEeprom.KEY_LOCK || !bKeyPressed);
 
-    if((gSetting_set_lck & SET_LCK_PTT) == 0)
-        lck_condition = lck_condition && Key != KEY_PTT;
-
-    if (lck_condition)
-#else
-    if ((gEeprom.KEY_LOCK || lowBatPopup) && gCurrentFunction != FUNCTION_TRANSMIT && Key != KEY_PTT)
-#endif
+    if ((gEeprom.KEY_LOCK || lowBatPopup) && gCurrentFunction != FUNCTION_TRANSMIT && !pttPasses)
     {   // keyboard is locked or low battery popup
 
         // close low battery popup
@@ -2480,10 +2492,9 @@ static void ProcessKey(KEY_Code_t Key, bool bKeyPressed, bool bKeyHeld)
             return;
         }
 
-        // The ACTIONS restriction only applies when the keypad is actually
-        // locked: this block is also entered for the low battery popup, where
-        // action keys must keep working as before
-        const bool passActionKey = ((gSetting_set_lck & SET_LCK_ACTIONS) == 0 || !gEeprom.KEY_LOCK) &&
+        // This block is also entered for the low battery popup, where the
+        // action keys keep working
+        const bool passActionKey = !gEeprom.KEY_LOCK &&
                                    (Key == KEY_SIDE1 || Key == KEY_SIDE2 || (Key == KEY_MENU && bKeyHeld));
 
         if (Key == KEY_F) { // function/key-lock key

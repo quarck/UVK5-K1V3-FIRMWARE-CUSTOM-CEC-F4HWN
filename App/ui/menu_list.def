@@ -116,7 +116,6 @@
     MENU_ITEM("SetEOT",      MENU_SET_EOT       )
     MENU_ITEM("SetCtr",      MENU_SET_CTR       )
     MENU_ITEM("SetInv",      MENU_SET_INV       )
-    MENU_ITEM("SetLck",      MENU_SET_LCK       )
     MENU_ITEM("SetMet",      MENU_SET_MET       )
     MENU_ITEM("SetGUI",      MENU_SET_GUI       )
     MENU_ITEM("SetCLK",      MENU_SETCLK        )
