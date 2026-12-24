@@ -81,14 +81,16 @@ const char *const bwOptions[] = {"25", "12.5", "6.25"};
 const uint8_t modulationTypeTuneSteps[] = {100, 50, 10};
 const uint8_t modTypeReg47Values[] = {1, 7, 5};
 
-SpectrumSettings settings = {.stepsCount = STEPS_64,
-                             .scanStepIndex = S_STEP_25_0kHz,
+// Superseded by ApplyDefaultSettings() on every entry; kept in step with it so
+// there is only one set of numbers to read.
+SpectrumSettings settings = {.stepsCount = STEPS_128,
+                             .scanStepIndex = S_STEP_12_5kHz,
                              .frequencyChangeStep = 80000,
                              .scanDelay = 3200,
                              .rssiTriggerLevel = 150,
                              .backlightState = true,
                              .bw = BK4819_FILTER_BW_WIDE,
-                             .listenBw = BK4819_FILTER_BW_WIDE,
+                             .listenBw = BK4819_FILTER_BW_NARROW,
                              .modulationType = false,
                              .dbMin = -130,
                              .dbMax = -50};
@@ -97,11 +99,29 @@ uint32_t fMeasure = 0;
 uint32_t currentFreq, tempFreq;
 uint16_t rssiHistory[128];
 
-// Peak hold: tracks the highest Y per column with timed decay
-static uint8_t  peakHoldY[128];       // Peak Y value per display column (0=top)
-static uint8_t  peakHoldAge[64];      // Shared decay timer (1 per 2 columns)
-#define PEAK_HOLD_DELAY  15           // Sweeps before decay starts
-#define PEAK_HOLD_INIT   0xFF         // "no peak" sentinel (same as SPECTRUM_TOPY_SKIP)
+// Max-hold outline: a sliding maximum over the last 5-10 s, kept as two
+// buckets rather than a ring of frames. Every 5 s the open bucket ages into
+// the closed one and a fresh one opens, so what is drawn always covers at
+// least the last 5 s and at most the last 10 s.
+//
+// Held as screen rows, not RSSI - the row is already computed for the live
+// bar, so the outline costs no extra Rssi2Y. A row only means anything while
+// the dB scale stands still, which is why this is drawn in manual dB only and
+// thrown away whenever either end of the scale moves under it.
+#define HOLD_NONE         0xFFu   // nothing held for this bin
+#define HOLD_BUCKET_500MS 10u     // 5 s per bucket
+
+static uint8_t holdOpen[128];     // strongest row (lowest y) since the bucket opened
+static uint8_t holdClosed[128];   // strongest row over the bucket before it
+static uint8_t holdTicks;         // 500 ms ticks since the bucket opened
+static int     holdDbMax;         // the top of the scale those rows were measured on
+
+static void HoldReset(void)
+{
+    memset(holdOpen,   HOLD_NONE, sizeof(holdOpen));
+    memset(holdClosed, HOLD_NONE, sizeof(holdClosed));
+    holdTicks = 0;
+}
 
 // Cached REG_30 value for scan steps: avoids re-reading it on every SetFScan()
 // call (saves 1 SPI read per step = fewer SPI bus events = less SPI-induced audio interference).
@@ -211,59 +231,6 @@ static const MenuOptions regOptions[] = {
 uint16_t statuslineUpdateTimer = 0;
 
 #ifdef ENABLE_FEAT_F4HWN_SPECTRUM
-static void LoadSettings()
-{
-    uint8_t Data[8] = {0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF};
-    PY25Q16_ReadBuffer(0x00A148, Data, sizeof(Data));
-
-    // Data[0]: scanStepIndex (7:4), stepsCount (3:2), listenBw (1:0)
-    settings.scanStepIndex = (Data[0] >> 4) & 0x0F;
-    if (settings.scanStepIndex > 14)
-        settings.scanStepIndex = S_STEP_25_0kHz;
-
-    settings.stepsCount = (Data[0] >> 2) & 0x03;
-    if (settings.stepsCount > 3)
-        settings.stepsCount = STEPS_64;
-
-    settings.listenBw = Data[0] & 0x03;
-    if (settings.listenBw > 2)
-        settings.listenBw = BK4819_FILTER_BW_WIDE;
-
-    // Data[1]: manualSetFlag (0), autoSensitivity (2:1)
-    manualSetFlag = Data[1] & 0x01;
-    autoSensitivity = (Data[1] >> 1) & 0x03;
-    if (autoSensitivity >= AUTO_SENS_N_ELEM)
-        autoSensitivity = AUTO_SENS_NORMAL;
-
-    // Data[2]: dbMax encoded as (dbMax + 130) / 5
-    if (Data[2] <= 28)
-        settings.dbMax = (int)Data[2] * 5 - 130;
-
-    // Data[3]: rssiTriggerLevel as uint8_t (0xFF = auto)
-    settings.rssiTriggerLevel = (Data[3] == 0xFF) ? RSSI_MAX_VALUE : Data[3];
-
-    // Data[4] ~ Data[7] are free (for the moment...)
-}
-
-static void SaveSettings()
-{
-    uint8_t Data[8] = {0};
-    PY25Q16_ReadBuffer(0x00A148, Data, sizeof(Data));
-
-    // Data[0]: scanStepIndex (7:4), stepsCount (3:2), listenBw (1:0)
-    Data[0] = (settings.scanStepIndex << 4) | (settings.stepsCount << 2) | settings.listenBw;
-
-    // Data[1]: manualSetFlag (0), autoSensitivity (2:1)
-    Data[1] = (manualSetFlag & 0x01) | ((autoSensitivity & 0x03) << 1);
-
-    // Data[2]: dbMax encoded as (dbMax + 130) / 5
-    Data[2] = (uint8_t)((settings.dbMax + 130) / 5);
-
-    // Data[3]: rssiTriggerLevel as uint8_t (0xFF = auto)
-    Data[3] = (settings.rssiTriggerLevel == RSSI_MAX_VALUE) ? 0xFF : (uint8_t)settings.rssiTriggerLevel;
-
-    PY25Q16_WriteBuffer(0x00A148, Data, sizeof(Data), false);
-}
 #endif
 
 static uint8_t DBm2S(int dbm)
@@ -749,6 +716,10 @@ static void ResetBlacklist()
 
 static void RelaunchScan()
 {
+    // Rows are per bin, so they stop meaning anything once the window moves -
+    // centre, step or bin count.
+    HoldReset();
+
     InitScan();
     ResetPeak();
     ToggleRX(false);
@@ -758,8 +729,6 @@ static void RelaunchScan()
 #endif
     preventKeypress = true;
     scanInfo.rssiMin = RSSI_MAX_VALUE;
-    memset(peakHoldY,   PEAK_HOLD_INIT, sizeof(peakHoldY));
-    memset(peakHoldAge, 0,              sizeof(peakHoldAge));
 
 }
 
@@ -913,8 +882,6 @@ static void RearmRuntimeState()
     settings.dbMin = -128;
     settings.dbMax = -97;
     memset(rssiHistory, 0, sizeof(rssiHistory));
-    memset(peakHoldY,   PEAK_HOLD_INIT, sizeof(peakHoldY));
-    memset(peakHoldAge, 0,              sizeof(peakHoldAge));
     rssiSmoothed = 0;
     manualDbMaxTimer = 0;
     
@@ -926,7 +893,9 @@ static void RearmRuntimeState()
 
 // Reset spectrum runtime/config to defaults while keeping current frequency
 // context (center/range). Persist only fields that are normally saved.
-static void ResetSpectrumToDefaults()
+// The settings a run starts from. Shared by entry and by the long-press reset,
+// so there is one definition of "default" rather than two that can drift.
+static void ApplyDefaultSettings()
 {
     manualSetFlag = false;
     autoSensitivity = AUTO_SENS_NORMAL;
@@ -934,31 +903,20 @@ static void ResetSpectrumToDefaults()
     menuState = 0;
     lockAGC = false;
 
-    settings.scanStepIndex = S_STEP_25_0kHz;
-    settings.stepsCount = STEPS_64;
-    settings.listenBw = BK4819_FILTER_BW_WIDE;
+    settings.scanStepIndex = S_STEP_12_5kHz;
+    settings.stepsCount = STEPS_128;
+    settings.listenBw = BK4819_FILTER_BW_NARROW;
     settings.modulationType = gTxVfo->Modulation;
     settings.rssiTriggerLevel = RSSI_MAX_VALUE;
     autoNoiseFloor = RSSI_MAX_VALUE;
 
+    settings.dbMax = -50;
+
     // Keep frequency/range unchanged; recompute move step from fresh scan params.
     settings.frequencyChangeStep = GetBW() >> 1;
 
-    RADIO_SetModulation(settings.modulationType);
-    BK4819_SetFilterBandwidth(settings.listenBw, false);
-
-    listenLowCount = 0;
-    listenPrevRssi = RSSI_MAX_VALUE;
-    scanStartFromLeft = true;
-
-    RearmRuntimeState();
     ResetBlacklist();
-
-#ifdef ENABLE_FEAT_F4HWN_SPECTRUM
-    SaveSettings();
-#endif
 }
-
 // Update things by keypress
 
 static uint16_t dbm2rssi(int dBm)
@@ -1335,215 +1293,6 @@ uint8_t Rssi2Y(uint16_t rssi)
     return DrawingEndY - Rssi2PX(rssi, 0, DrawingEndY - DrawingTopY);
 }
 
-// Resolve the RSSI value at fractional sample index (Q8 fixed-point) using
-// linear interpolation. Blacklisted samples (RSSI_MAX_VALUE) are skipped by
-// falling back to the other neighbour; if both are blacklisted, returns
-// RSSI_MAX_VALUE so the caller can skip the column.
-static uint16_t InterpolateRssi(uint8_t bars, uint16_t pos256)
-{
-    uint8_t i = pos256 >> 8;
-    uint8_t frac = pos256 & 0xFF;
-
-    if (i >= bars - 1)
-    {
-        i = bars - 1;
-        frac = 0;
-    }
-
-    uint16_t rssiA = rssiHistory[i];
-    uint16_t rssiB = rssiHistory[(i + 1 < bars) ? (i + 1) : i];
-
-    if (IsRssiHistoryInvalid(rssiA) && IsRssiHistoryInvalid(rssiB))
-        return RSSI_MAX_VALUE;
-    if (IsRssiHistoryInvalid(rssiA))
-        return rssiB;
-    if (IsRssiHistoryInvalid(rssiB))
-        return rssiA;
-
-    return ((uint32_t)rssiA * (256 - frac) + (uint32_t)rssiB * frac) >> 8;
-}
-
-// Sentinel value in topY[] to mark a column that should not be drawn
-// (blacklisted RSSI sample on both neighbours).
-#define SPECTRUM_TOPY_SKIP 0xFF
-
-// Half-step bridging helper: compute crestTop/crestBot for column x
-// from a topY-like array.
-static void CalcCrest(const uint8_t *yArr, uint8_t x,
-                      uint8_t *crestTop, uint8_t *crestBot)
-{
-    uint8_t y0 = yArr[x];
-    *crestTop = y0;
-    *crestBot = y0;
-
-    bool goBack = true;
-    uint8_t n = 0;
-
-    if (x > 0) {
-        n = yArr[x - 1];
-        goto Start;
-    }
-
-Back:
-    goBack = false;
-
-    if (x + 1 < 128) {
-        n = yArr[x + 1];
-        goto Start;
-    }
-
-    return;
-
-Start:
-    if (n != SPECTRUM_TOPY_SKIP && n <= DrawingEndY) {
-        uint8_t mid = (y0 + n + 1) >> 1;
-        if (mid < *crestTop) *crestTop = mid;
-        if (mid > *crestBot) *crestBot = mid;
-    }
-
-    if (goBack)
-        goto Back;
-}
-
-// Draw the spectrum curve (solid crest + checkerboard body) and the peak hold
-// dotted trace.  Both use the same half-step bridging so the peak hold crest
-// shape mirrors the live crest exactly, just rendered with a dotted pattern.
-static void DrawSpectrumCurve(const uint8_t *topY)
-{
-    // Pass 1: update peakHoldY[] from topY[] before rendering so that the
-    // bridging in Pass 2 already sees fully-updated neighbour values.
-    for (uint8_t x = 0; x < 128; x++)
-    {
-        uint8_t y0 = topY[x];
-        if (y0 == SPECTRUM_TOPY_SKIP || y0 > DrawingEndY) {
-            peakHoldY[x] = PEAK_HOLD_INIT;
-            continue;
-        }
-
-        uint8_t ph = peakHoldY[x];
-        if (ph == PEAK_HOLD_INIT || y0 <= ph)
-        {
-            peakHoldY[x]        = y0;
-            peakHoldAge[x >> 1] = 0;
-        }
-        else
-        {
-            if (peakHoldAge[x >> 1] < PEAK_HOLD_DELAY) {
-                if (!(x & 1)) peakHoldAge[x >> 1]++;
-            } else {
-                ph += 2;
-                peakHoldY[x] = (ph <= DrawingEndY) ? ph : PEAK_HOLD_INIT;
-            }
-        }
-    }
-
-    // Pass 2: draw live curve (solid) then peak hold (dotted).
-    for (uint8_t x = 0; x < 128; x++)
-    {
-        // --- Live spectrum crest + body ---
-        uint8_t y0 = topY[x];
-        if (y0 != SPECTRUM_TOPY_SKIP && y0 <= DrawingEndY)
-        {
-            uint8_t crestTop, crestBot;
-            CalcCrest(topY, x, &crestTop, &crestBot);
-
-            // Solid crest contour.
-            for (uint8_t y = crestTop; y <= crestBot; y++)
-                PutPixel(x, y, true);
-
-            // Checkerboard body below the crest.
-            for (uint8_t y = crestBot + 1; y <= DrawingEndY; y++)
-                if (((x + y) & 1) == 0)
-                    PutPixel(x, y, true);
-        }
-
-        // --- Peak hold dotted crest ---
-        uint8_t ph = peakHoldY[x];
-        if (ph != PEAK_HOLD_INIT && ph <= DrawingEndY)
-        {
-            uint8_t phTop, phBot;
-            CalcCrest(peakHoldY, x, &phTop, &phBot);
-
-            // Dotted crest: checkerboard pattern over the full crest range.
-            for (uint8_t y = phTop; y <= phBot; y++)
-                if (((x + y) & 1) == 0)
-                    PutPixel(x, y, true);
-        }
-    }
-}
-
-// Spatial smoothing: 3-bin moving average on topY for a cleaner curve.
-// Only averages valid (non-SKIP) neighbours.
-static void SmoothTopY(uint8_t *topY)
-{
-    uint8_t prev = topY[0];
-    for (uint8_t x = 1; x < 127; x++)
-    {
-        uint8_t cur = topY[x];
-        uint8_t next = topY[x + 1];
-        if (cur == SPECTRUM_TOPY_SKIP) {
-            prev = cur;
-            continue;
-        }
-        uint16_t sum = cur;
-        uint8_t n = 1;
-        if (prev != SPECTRUM_TOPY_SKIP) { sum += prev; n++; }
-        if (next != SPECTRUM_TOPY_SKIP) { sum += next; n++; }
-        prev = cur;                       // save unsmoothed value for next iteration
-        topY[x] = (sum + n / 2) / n;     // rounded average
-    }
-}
-
-// Fill topY[0..127] by linear interpolation of `bars` RSSI samples across the
-// 128 display columns. Invalid (blacklisted) samples become SPECTRUM_TOPY_SKIP.
-static void BuildSpectrumTopY(uint8_t *topY, uint8_t bars)
-{
-    if (bars == 0)
-    {
-        for (uint8_t x = 0; x < 128; x++)
-            topY[x] = SPECTRUM_TOPY_SKIP;
-        return;
-    }
-
-    if (bars == 1)
-    {
-        uint16_t rssi = rssiHistory[0];
-        uint8_t y = IsRssiHistoryInvalid(rssi) ? SPECTRUM_TOPY_SKIP : Rssi2Y(rssi);
-        for (uint8_t x = 0; x < 128; x++)
-            topY[x] = y;
-        return;
-    }
-
-    // Q8 fixed-point: step256 / 256 advances one sample, multiplied by x.
-    uint16_t step256 = ((uint16_t)(bars - 1) << 8) / 127;
-
-    for (uint8_t x = 0; x < 128; x++)
-    {
-        uint16_t rssi = InterpolateRssi(bars, (uint16_t)x * step256);
-        topY[x] = (rssi == RSSI_MAX_VALUE) ? SPECTRUM_TOPY_SKIP : Rssi2Y(rssi);
-    }
-}
-
-static void BuildCurrentSpectrumTopY(uint8_t *topY)
-{
-#ifdef ENABLE_FEAT_F4HWN
-    uint16_t steps = GetStepsCount();
-    // max bars at 128 to correctly draw larger numbers of samples
-    uint8_t bars = (steps > 128) ? 128 : steps;
-#else
-    uint8_t bars = 128 >> settings.stepsCount;
-    if (bars == 0)
-        bars = 1;
-#endif
-
-    BuildSpectrumTopY(topY, bars);
-    // Skip cosmetic smoothing in manual mode so the rendered curve matches
-    // the raw RSSI used by the squelch detector — narrow peaks must visibly
-    // cross the trigger line when the radio opens the squelch.
-    if (!manualSetFlag)
-        SmoothTopY(topY);
-}
-
 static void DrawStatus()
 {
     if (manualSetFlag)
@@ -1709,35 +1458,105 @@ static void DrawNums()
         GUI_DisplaySmallest(String, 93, 49, false, true);
     }
 }
-
-static bool SpectrumColumnAtOrAboveY(const uint8_t *topY, uint8_t x, uint8_t y)
+// Number of RSSI samples held for the current sweep. A scan range can ask for
+// more measurements than the history has slots, in which case the sweep folds
+// them down (see GetHistorySlot) and 128 is the cap.
+static uint8_t GetBarCount()
 {
-    int8_t start = (x > 0) ? -1 : 0;
-    int8_t end = (x < 127) ? 1 : 0;
+    uint16_t steps = GetStepsCount();
+    return (steps > ARRAY_SIZE(rssiHistory)) ? ARRAY_SIZE(rssiHistory)
+                                             : (uint8_t)steps;
+}
 
-    for (int8_t dx = start; dx <= end; dx++)
+// Screen row per bin, resolved once per render rather than once per column.
+// Rssi2Y runs iSqrt, whose Newton loop divides, and this core has no divider -
+// so resolving it per bin rather than per column is worth it wherever there are
+// fewer bins than columns. At the default 128 bins the two are the same count.
+static uint8_t binY[128];
+
+// Nearest neighbour on purpose: a column shows the sample it falls in and never
+// a value interpolated between two of them, so the display only ever shows what
+// was actually measured. For a power-of-two bar count this is the same mapping
+// as x >> stepsCount.
+static uint8_t BinForColumn(uint8_t bars, uint8_t x)
+{
+    if (bars == 0)
+        return 0;   // unreachable today; keeps the index in bounds regardless
+
+    uint16_t i = ((uint16_t)x * bars) / 128u;
+    return (i >= bars) ? (uint8_t)(bars - 1u) : (uint8_t)i;
+}
+
+static uint8_t RowFor(uint16_t rssi)
+{
+    if (IsRssiHistoryInvalid(rssi))
+        return 0xFF;
+
+    const uint8_t y = Rssi2Y(rssi);
+    return (y <= DrawingEndY) ? y : 0xFF;
+}
+
+// Solid bar from the measured level down to the baseline, one per column. In
+// manual dB the sliding maximum is drawn above it as a dotted outline; in auto
+// it is not drawn at all, because the scale moves under the held rows.
+static void DrawSpectrumBars()
+{
+    const uint8_t bars = GetBarCount();
+    if (bars == 0)
+        return;
+
+    const bool hold = manualSetFlag;
+
+    // dbMax only moves on a keypress, so watching it exactly is right.
+    //
+    // dbMin is deliberately NOT watched. UpdateScanInfo re-derives it from
+    // scanInfo.rssiMin, which ResetScanStats clears at the top of every sweep -
+    // so the first measurement of each sweep always rewrites it and the value
+    // churns a few times a second. Resetting on that emptied the buckets about
+    // as fast as they filled, leaving well under a second of hold. The rows do
+    // drift slightly as the noise floor moves under them; that is the price of
+    // holding rows rather than levels, and it is small next to a bar height.
+    if (hold && holdDbMax != settings.dbMax)
     {
-        uint8_t n = x + dx;
-        if (topY[n] != SPECTRUM_TOPY_SKIP && topY[n] <= y + 1)
-            return true;
-        if (peakHoldY[n] != PEAK_HOLD_INIT && peakHoldY[n] <= y + 1)
-            return true;
+        HoldReset();
+        holdDbMax = settings.dbMax;
     }
 
-    return false;
+    for (uint8_t i = 0; i < bars; i++)
+    {
+        const uint8_t y = RowFor(rssiHistory[i]);
+        binY[i] = y;
+
+        if (hold && y != 0xFF && y < holdOpen[i])
+            holdOpen[i] = y;      // lower row = stronger signal
+    }
+
+    for (uint8_t x = 0; x < 128; x++)
+    {
+        const uint8_t i = BinForColumn(bars, x);
+        const uint8_t top = binY[i];
+
+        if (top != 0xFF)
+        {
+            for (uint8_t y = top; y <= DrawingEndY; y++)
+                PutPixel(x, y, true);
+        }
+
+        if (!hold)
+            continue;
+
+        // Dotted, the way the old peak-hold trace was drawn: on a 1-bit display
+        // that is what keeps it reading as a separate mark rather than a
+        // thicker bar top. Only where it stands clear of the live bar.
+        const uint8_t h = (holdOpen[i] < holdClosed[i]) ? holdOpen[i] : holdClosed[i];
+        if (h != HOLD_NONE && (top == 0xFF || h < top) && ((x + h) & 1) == 0)
+            PutPixel(x, h, true);
+    }
 }
 
 static uint8_t GetScanStepTextWidth()
 {
-    uint32_t value = GetScanStep() / 100;
-    uint8_t digits = 1;
-
-    while (value >= 10u) {
-        value /= 10u;
-        digits++;
-    }
-
-    return (digits + 4u) * 4u; // "%u.%02uk", 4 px advance per char
+    return (sprintf(NULL, "%u", GetScanStep() / 100) + 4) * 4; // "%u.%02uk", 4 px advance per char
 }
 
 static uint8_t GetBwTextWidth()
@@ -1745,16 +1564,21 @@ static uint8_t GetBwTextWidth()
     return (strlen(bwOptions[settings.listenBw]) * 4) + 4; // 4 px advance per char
 }
 
-static void DrawRssiTriggerLevel(const uint8_t *topY)
+static void DrawRssiTriggerLevel()
 {
     if (settings.rssiTriggerLevel == RSSI_MAX_VALUE || monitorMode)
         return;
     uint8_t scanStepTextWidth = GetScanStepTextWidth();
     uint8_t bwTextWidth = GetBwTextWidth();
     uint8_t y = Rssi2Y(settings.rssiTriggerLevel);
+    const uint8_t bars = GetBarCount();
     for (uint8_t x = 0; x < 128; x += 2)
     {
-        if (SpectrumColumnAtOrAboveY(topY, x, y))
+        // Skip columns the trace already covers, so the dotted line is not
+        // drawn on top of a bar. binY was filled by DrawSpectrumBars, which
+        // RenderSpectrum runs first.
+        const uint8_t top = binY[BinForColumn(bars, x)];
+        if (top != 0xFF && top <= y + 1)
             continue;
         if (y <= 12 && (x < scanStepTextWidth + 2 || x >= 128 - bwTextWidth - 2))
             continue;
@@ -1893,6 +1717,7 @@ static void OnKeyDown(uint8_t key) {
     case KEY_MENU:
         // Short press toggles manual/auto.
         manualSetFlag = !manualSetFlag;
+        HoldReset();   // nothing was accumulated while in auto
         if (!manualSetFlag)
             settings.rssiTriggerLevel = RSSI_MAX_VALUE;
         redrawStatus = true;
@@ -1903,9 +1728,6 @@ static void OnKeyDown(uint8_t key) {
             menuState = 0;
             break;
         }
-#ifdef ENABLE_FEAT_F4HWN_SPECTRUM
-        SaveSettings();
-#endif
 #ifdef ENABLE_FEAT_F4HWN_RESUME_STATE
         gEeprom.CURRENT_STATE = 0;
         SETTINGS_WriteCurrentState();
@@ -2003,15 +1825,12 @@ static void RenderSpectrum()
 {
     uint16_t steps = GetStepsCount();
     uint8_t arrowX = (steps > 1) ? (uint8_t)(128u * peak.i / (steps - 1)) : 0;
-    uint8_t topY[128];
-
-    BuildCurrentSpectrumTopY(topY);
     DrawTicks();
     DrawArrow(arrowX);
-    DrawSpectrumCurve(topY);
+    DrawSpectrumBars();
     DrawF(peak.f);
     DrawNums();
-    DrawRssiTriggerLevel(topY);
+    DrawRssiTriggerLevel();
 }
 
 static void RenderStill()
@@ -2108,9 +1927,73 @@ static void RenderStill()
     }
 }
 
+#define HELP_ROWS   7u
+#define HELP_PAGES  3u
+
+// Key reference, shown by holding MENU in the spectrum view. The 3x5 font
+// advances 4 px, so a row holds 32 characters and the screen holds 7 rows.
+static const char HelpPages[HELP_PAGES][HELP_ROWS][33] FW_ASSET = {
+    {
+        "SPECTRUM KEYS       1/3  UP/DN",
+        "1 / 7   scan step",
+        "2 / 8   frequency move step",
+        "3 / 9   max dB, or sensitivity",
+        "4       bin count 16..128",
+        "5       type in a frequency",
+        "0 / 6   modulation / bandwidth",
+    },
+    {
+        "SPECTRUM KEYS       2/3  UP/DN",
+        "* / F   squelch level",
+        "UP/DOWN move centre frequency",
+        "SIDE1   blacklist this peak",
+        "SIDE2   backlight",
+        "MENU    auto / manual dB",
+        "M hold  this help",
+    },
+    {
+        "MONITOR KEYS        3/3  UP/DN",
+        "PTT     listen at the peak",
+        "UP/DOWN frequency, or menu value",
+        "SIDE1   hold the monitor open",
+        "MENU    gain menu LNA / PGA",
+        "EXIT    back, or leave the app",
+        "any key closes this help",
+    },
+};
+
+static bool    helpShown;
+static uint8_t helpPage;
+static bool    helpAwaitRelease;   // ignore the press that opened the page
+
+static void ShowHelp()
+{
+    helpShown = true;
+    helpPage = 0;
+    helpAwaitRelease = true;       // MENU is still down at this point
+    redrawScreen = true;
+}
+
+static void RenderHelp()
+{
+    for (uint8_t row = 0; row < HELP_ROWS; row++)
+    {
+        char line[sizeof(HelpPages[0][0])];
+
+        FW_ASSETS_STRCPY(line, HelpPages[helpPage], row);
+        GUI_DisplaySmallest(line, 1, (uint8_t)(row * 8u), false, true);
+    }
+}
+
 static void Render()
 {
     UI_DisplayClear();
+
+    if (helpShown)
+    {
+        RenderHelp();
+        return;
+    }
 
     switch (currentState)
     {
@@ -2146,6 +2029,27 @@ static bool HandleUserInput()
         kbd.counter = 0;
     }
 
+    if (helpShown)
+    {
+        // The long press that opened the page is still held: wait for the
+        // release, or the very next repeat would close it again.
+        if (kbd.current == KEY_INVALID)
+            helpAwaitRelease = false;
+        else if (!helpAwaitRelease && kbd.counter == 3)
+        {
+            if (kbd.current == KEY_UP)
+                helpPage = (uint8_t)((helpPage + HELP_PAGES - 1u) % HELP_PAGES);
+            else if (kbd.current == KEY_DOWN)
+                helpPage = (uint8_t)((helpPage + 1u) % HELP_PAGES);
+            else
+                helpShown = false;
+
+            redrawScreen = true;
+        }
+
+        return true;
+    }
+
     // Spectrum MENU key handling:
     // - short press => action on release
     // - long press  => one-shot at counter==16
@@ -2178,7 +2082,7 @@ static bool HandleUserInput()
             {
                 menuKeyPendingShort = false;
                 menuKeyLongHandled = true;
-                ResetSpectrumToDefaults();
+                ShowHelp();
             }
             return true;
         }
@@ -2490,11 +2394,20 @@ static void Tick()
         BACKLIGHT_Update();
     }
 
-#ifdef ENABLE_SCAN_RANGES
     if (gNextTimeslice_500ms)
     {
         gNextTimeslice_500ms = false;
 
+        // Wall clock, not sweeps: the window stays 5-10 s whatever the bin
+        // count and scan speed do.
+        if (manualSetFlag && ++holdTicks >= HOLD_BUCKET_500MS)
+        {
+            holdTicks = 0;
+            memcpy(holdClosed, holdOpen, sizeof(holdClosed));
+            memset(holdOpen, HOLD_NONE, sizeof(holdOpen));
+        }
+
+#ifdef ENABLE_SCAN_RANGES
         // For large scans (>128 steps), refresh display periodically but
         // wait for the full sweep to complete before triggering listen mode.
         // This avoids showing stale rssiHistory data from a previous sweep.
@@ -2503,8 +2416,8 @@ static void Tick()
             redrawScreen = true;
             preventKeypress = false;
         }
-    }
 #endif
+    }
 
     if (!preventKeypress)
     {
@@ -2563,18 +2476,16 @@ void APP_RunSpectrum()
 
     // TX here coz it always? set to active VFO
     vfo = gEeprom.TX_VFO;
-#ifdef ENABLE_FEAT_F4HWN_SPECTRUM
-    LoadSettings();
-#endif
+    // No persistence by design: every run starts from the defaults above, so
+    // the analyser always opens at a known 128 bins x 12.5 kHz.
+    ApplyDefaultSettings();
     // set the current frequency in the middle of the display
 #ifdef ENABLE_SCAN_RANGES
     if (gScanRangeStart)
     {
         currentFreq = initialFreq = gScanRangeStart;
-        // Keep saved spectrum step/count in scan-range mode.
-        // Previously this branch forced scanStepIndex from VFO step and
-        // stepsCount to STEPS_128 on every entry, which made the user think
-        // spectrum settings were not persisted.
+        // Keep the default step/count in scan-range mode rather than deriving
+        // them from the VFO, so entry is predictable here too.
         #ifdef ENABLE_FEAT_F4HWN_RESUME_STATE
             gEeprom.CURRENT_STATE = 5;
         #endif
@@ -2606,12 +2517,6 @@ void APP_RunSpectrum()
 #else
     BK4819_SetFilterBandwidth(settings.listenBw = BK4819_FILTER_BW_WIDE, false);
 #endif
-
-    // Reset dynamic spectrum state on every entry.
-    // Persisted settings are step/count/listenBW only; trigger and dB window
-    // are runtime values and should not carry over between sessions.
-    // manualSetFlag = false;
-    // settings.rssiTriggerLevel = RSSI_MAX_VALUE;
 
     RearmRuntimeState();
 

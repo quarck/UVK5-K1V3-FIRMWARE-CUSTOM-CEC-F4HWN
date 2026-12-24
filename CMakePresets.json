@@ -175,7 +175,7 @@
                 "ENABLE_FLASHLIGHT": false,
                 "ENABLE_BT_AUDIO": true,
                 "ENABLE_LTO": true,
-                "ENABLE_SPECTRUM": false,
+                "ENABLE_SPECTRUM": true,
                 "ENABLE_FEAT_F4HWN_APRS": false,
                 "ENABLE_FEAT_F4HWN_RXTX_LOG": false,
                 "ENABLE_FEAT_F4HWN_RXTX_LOG_K5VIEWER": false,
