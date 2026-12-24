@@ -46,7 +46,8 @@ For radios with a Bluetooth module whose enable, active high, is wired to PC13 (
 former flashlight pin). Assign `AUDIO OUTPUT` to `F1Long` or `F2Long`; each long
 press, in HF mode too, selects the speaker (`SPKR`), both (`BT+SP`) or Bluetooth
 only (`BTONL`). The status bar shows the current output in place of the CECHWN
-label, and it is kept across power-off.
+label, and it is kept across power-off. The enable is high only while there is
+audio to play, like the speaker amplifier.
 
 VOX is removed from this branch to make room in flash.
 

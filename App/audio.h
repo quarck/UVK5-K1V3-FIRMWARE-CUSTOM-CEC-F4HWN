@@ -64,8 +64,8 @@ void AUDIO_PlayBeep(BEEP_Type_t Beep);
 
     extern uint8_t gAudioOutput;
 
-    // The speaker amplifier follows these requests, except in
-    // AUDIO_OUTPUT_BLUETOOTH where it always stays off.
+    // The speaker amplifier and the Bluetooth EN pin follow these requests, each
+    // only when gAudioOutput selects it; the other one stays off.
     void        AUDIO_AudioPathOn(void);
     void        AUDIO_AudioPathOff(void);
     // Drive the Bluetooth EN pin and the amplifier from gAudioOutput.

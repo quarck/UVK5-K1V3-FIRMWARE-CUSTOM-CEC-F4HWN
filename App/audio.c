@@ -36,17 +36,17 @@
 #ifdef ENABLE_BT_AUDIO
 uint8_t gAudioOutput = AUDIO_OUTPUT_BOTH;
 
-static bool sAudioPathOn;   // amplifier state the radio asks for
+static bool sAudioPathOn;   // the radio has audio to play
 
 void AUDIO_ApplyOutput(void)
 {
-    if (gAudioOutput == AUDIO_OUTPUT_SPEAKER)
+    if (sAudioPathOn && gAudioOutput != AUDIO_OUTPUT_SPEAKER)
     {
-        GPIO_ResetOutputPin(GPIO_PIN_BT_EN);
+        GPIO_SetOutputPin(GPIO_PIN_BT_EN);
     }
     else
     {
-        GPIO_SetOutputPin(GPIO_PIN_BT_EN);
+        GPIO_ResetOutputPin(GPIO_PIN_BT_EN);
     }
 
     if (sAudioPathOn && gAudioOutput != AUDIO_OUTPUT_BLUETOOTH)
