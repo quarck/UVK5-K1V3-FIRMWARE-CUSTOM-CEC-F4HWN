@@ -31,7 +31,7 @@ enum GPIO_PINS
     GPIO_PIN_PTT            = GPIO_MAKE_PIN(GPIOB, LL_GPIO_PIN_10),
     GPIO_PIN_BACKLIGHT      = GPIO_MAKE_PIN(GPIOF, LL_GPIO_PIN_8),
 #ifdef ENABLE_BT_AUDIO
-    GPIO_PIN_BT_EN_N        = GPIO_MAKE_PIN(GPIOC, LL_GPIO_PIN_13),   // Bluetooth module EN, active low
+    GPIO_PIN_BT_EN          = GPIO_MAKE_PIN(GPIOC, LL_GPIO_PIN_13),   // Bluetooth module enable, active high
 #else
     GPIO_PIN_FLASHLIGHT     = GPIO_MAKE_PIN(GPIOC, LL_GPIO_PIN_13),
 #endif
