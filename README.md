@@ -15,6 +15,10 @@ version is **v8.1**. It is not intended for the UV-K5 V1.
 - CW receive tone selection from 300 to 1100 Hz with `SetCW`.
 - Normal-VFO demodulation selection (`SetDemo`) and selectable 16, 48 or
   72 MHz CPU clock (`SetCLK`).
+- Audio output selection for radios with a Bluetooth module whose active-low
+  `EN` is wired to PC13 (the former flashlight pin): speaker (`SPKR`), both
+  (`BT+SP`) or Bluetooth only (`BTONL`). Assign `AUDIO OUTPUT` to `F1Long` or
+  `F2Long`; the status bar shows the current output, kept across power-off.
 - CECHWN status-bar and menu styling, plus the F4HWN overlay-app platform.
 - F4HWN Spectrum analyzer launched with `F` + `5` after installing its overlay
   app. The resident analyzer is disabled to keep the firmware within the

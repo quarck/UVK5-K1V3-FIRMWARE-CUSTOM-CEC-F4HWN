@@ -2806,6 +2806,9 @@ static uint8_t app_launch(uint8_t slot)
     app_state.app_running = true;
     entry(&app_api);
     app_state.app_running = false;
+#ifdef ENABLE_BT_AUDIO
+    AUDIO_ApplyOutput();   /* some apps drive PC13 as the flashlight */
+#endif
 
     /* A capture the app left open must not keep PA4 and the DAC. */
     app_af_capture_close();

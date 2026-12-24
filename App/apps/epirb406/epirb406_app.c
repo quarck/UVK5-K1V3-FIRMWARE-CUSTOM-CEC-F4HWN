@@ -80,7 +80,11 @@
 /* The flashlight (PC13, an output from boot), its output data register, as in
  * Scan 406: there is no API service for it. */
 #define GPIOC_ODR   (*(volatile uint32_t *)0x50000814u)
+#ifdef NO_FLASHLIGHT
+#define TORCH       0u          /* PC13 enables the Bluetooth module: hands off */
+#else
 #define TORCH       (1u << 13)
+#endif
 #define BEEP_HZ     1536u   /* 3 << 9: a cheap Thumb constant */
 #define BEEP_MS     150u
 #define SETTLE_MS   50u     /* tune(): REG_30 cycle to amplifier on (5 ms clicked) */
@@ -121,7 +125,7 @@ static struct {
 } g;
 
 /* The flashlight on (1) or off (0): the decode alarm. */
-static void torch(uint32_t on){ GPIOC_ODR=(GPIOC_ODR&~TORCH)|(on<<13); }
+static void torch(uint32_t on){ GPIOC_ODR=(GPIOC_ODR&~TORCH)|(on?TORCH:0u); }
 
 /* ---- formatting ---- */
 static char *put(char *o,const char *s){ while(*s)*o++=*s++; return o; }

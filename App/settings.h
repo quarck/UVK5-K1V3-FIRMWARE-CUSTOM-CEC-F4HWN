@@ -137,7 +137,9 @@ enum ACTION_OPT_t {
     ACTION_OPT_TONECALL       = 24,
     ACTION_OPT_APRS           = 25,   // resident background APRS (Bell 202) RX
 
-    ACTION_OPT_LEN            = 26
+    ACTION_OPT_AUDIO_OUT      = 26,   // keep last: F1/F2 long press only, see SIDEFUNCTION_COUNT
+
+    ACTION_OPT_LEN            = 27
 };
 
 #ifdef ENABLE_VOICE
@@ -395,6 +397,15 @@ void SETTINGS_SaveMyCall(const char *call); // SETTINGS_MY_CALL_LEN characters
 // Keeps A-Z (lowercase upper-cased), 0-9 and '/' of call[0..LEN), packed,
 // then NUL-pads call[] through call[LEN]: call[SETTINGS_MY_CALL_LEN + 1].
 void SETTINGS_CleanMyCall(char *call);
+
+#ifdef ENABLE_BT_AUDIO
+// Audio output (gAudioOutput) and a format marker, at 0xA19C..0xA19D, right
+// after RfLog. Speaker and Bluetooth when the marker is missing.
+#define SETTINGS_AUDIO_OUTPUT_ADDR  0x00A19Cu
+#define SETTINGS_AUDIO_OUTPUT_MAGIC 0xB7u
+void SETTINGS_LoadAudioOutput(void);
+void SETTINGS_SaveAudioOutput(void);
+#endif
 
 #ifdef ENABLE_FEAT_F4HWN_RXTX_LOG
 // RF Log (RfLog menu): RX/TX logging on or off, and a format marker, at

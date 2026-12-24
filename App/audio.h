@@ -52,9 +52,32 @@ extern BEEP_Type_t       gBeepToPlay;
 
 void AUDIO_PlayBeep(BEEP_Type_t Beep);
 
-#define AUDIO_AudioPathOn() GPIO_EnableAudioPath()
+#ifdef ENABLE_BT_AUDIO
+    // Where the received audio goes. Persisted: never renumber.
+    enum AUDIO_Output_t
+    {
+        AUDIO_OUTPUT_SPEAKER = 0,
+        AUDIO_OUTPUT_BOTH,
+        AUDIO_OUTPUT_BLUETOOTH,
+        AUDIO_OUTPUT_LEN
+    };
 
-#define AUDIO_AudioPathOff() GPIO_DisableAudioPath()
+    extern uint8_t gAudioOutput;
+
+    // The speaker amplifier follows these requests, except in
+    // AUDIO_OUTPUT_BLUETOOTH where it always stays off.
+    void        AUDIO_AudioPathOn(void);
+    void        AUDIO_AudioPathOff(void);
+    // Drive the Bluetooth EN pin and the amplifier from gAudioOutput.
+    void        AUDIO_ApplyOutput(void);
+    // Select the next output, apply and save it.
+    void        AUDIO_NextOutput(void);
+    const char *AUDIO_OutputLabel(void);
+#else
+    #define AUDIO_AudioPathOn() GPIO_EnableAudioPath()
+
+    #define AUDIO_AudioPathOff() GPIO_DisableAudioPath()
+#endif
 
 #ifdef ENABLE_VOICE
     typedef enum VOICE_ID_t  VOICE_ID_t;

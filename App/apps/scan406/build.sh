@@ -19,7 +19,8 @@ command -v arm-none-eabi-gcc >/dev/null 2>&1 && { CC=arm-none-eabi-gcc; OBJCOPY=
 
 # Size: chosen one by one on the size they give (1504 B -> 1484 B with
 # these, same code paths); they only turn optimisations off.
-CFLAGS="-mcpu=cortex-m0plus -mthumb -Os -std=gnu11 -ffreestanding -fno-builtin -fno-common \
+# CECHWN: PC13 is the Bluetooth EN, not the flashlight
+CFLAGS="-DNO_FLASHLIGHT -mcpu=cortex-m0plus -mthumb -Os -std=gnu11 -ffreestanding -fno-builtin -fno-common \
   -fomit-frame-pointer -ffunction-sections -fdata-sections -Wall -Wextra \
   -fno-jump-tables -fno-guess-branch-probability -fno-tree-dominator-opts \
   -fno-move-loop-invariants -fno-tree-loop-optimize -fno-tree-sink"

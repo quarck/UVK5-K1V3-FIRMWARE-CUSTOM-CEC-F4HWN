@@ -21,6 +21,9 @@
 #ifdef ENABLE_FMRADIO
     #include "app/fm.h"
 #endif
+#ifdef ENABLE_BT_AUDIO
+    #include "audio.h"
+#endif
 #include "driver/bk1080.h"
 #include "driver/bk4819.h"
 #include "driver/py25q16.h"
@@ -58,6 +61,25 @@ void SETTINGS_SaveRadioSettings(void)
 {
     const uint8_t setting = 0x80u | (gSetting_set_cw_step << 2) | gSetting_set_clk;
     PY25Q16_WriteBuffer(SETTINGS_CLOCK_ADDR, &setting, sizeof(setting), false);
+}
+#endif
+
+#ifdef ENABLE_BT_AUDIO
+void SETTINGS_LoadAudioOutput(void)
+{
+    uint8_t rec[2];
+
+    PY25Q16_ReadBuffer(SETTINGS_AUDIO_OUTPUT_ADDR, rec, sizeof(rec));
+    gAudioOutput = (rec[1] == SETTINGS_AUDIO_OUTPUT_MAGIC && rec[0] < AUDIO_OUTPUT_LEN)
+                 ? rec[0] : AUDIO_OUTPUT_BOTH;
+    AUDIO_ApplyOutput();
+}
+
+void SETTINGS_SaveAudioOutput(void)
+{
+    const uint8_t rec[2] = { gAudioOutput, SETTINGS_AUDIO_OUTPUT_MAGIC };
+
+    PY25Q16_WriteBuffer(SETTINGS_AUDIO_OUTPUT_ADDR, rec, sizeof(rec), false);
 }
 #endif
 
@@ -199,6 +221,10 @@ void SETTINGS_InitEEPROM(void)
         }
     }
 
+#ifdef ENABLE_BT_AUDIO
+    SETTINGS_LoadAudioOutput();
+#endif
+
     // 0E70..0E77
     PY25Q16_ReadBuffer(0x00A000, Data, 8);
     #ifdef ENABLE_FEAT_F4HWN_AUDIO
@@ -317,10 +343,10 @@ gEeprom.FreqChannel[1]   = IS_FREQ_CHANNEL(Data16[5]) ? Data16[5] : (FREQ_CHANNE
     // 0E90..0E97
     PY25Q16_ReadBuffer(0x00A0A8, Data, 8);
     gEeprom.BEEP_CONTROL                 = Data[0] & 1;
-    gEeprom.KEY_M_LONG_PRESS_ACTION      = ((Data[0] >> 1) < ACTION_OPT_LEN) ? (Data[0] >> 1) : ACTION_OPT_NONE;
-    gEeprom.KEY_1_SHORT_PRESS_ACTION     = (Data[1] < ACTION_OPT_LEN) ? Data[1] : ACTION_OPT_MONITOR;
+    gEeprom.KEY_M_LONG_PRESS_ACTION      = ((Data[0] >> 1) < SIDEFUNCTION_COUNT) ? (Data[0] >> 1) : ACTION_OPT_NONE;
+    gEeprom.KEY_1_SHORT_PRESS_ACTION     = (Data[1] < SIDEFUNCTION_COUNT) ? Data[1] : ACTION_OPT_MONITOR;
     gEeprom.KEY_1_LONG_PRESS_ACTION      = (Data[2] < ACTION_OPT_LEN) ? Data[2] : ACTION_OPT_NONE;
-    gEeprom.KEY_2_SHORT_PRESS_ACTION     = (Data[3] < ACTION_OPT_LEN) ? Data[3] : ACTION_OPT_SCAN;
+    gEeprom.KEY_2_SHORT_PRESS_ACTION     = (Data[3] < SIDEFUNCTION_COUNT) ? Data[3] : ACTION_OPT_SCAN;
     gEeprom.KEY_2_LONG_PRESS_ACTION      = (Data[4] < ACTION_OPT_LEN) ? Data[4] : ACTION_OPT_NONE;
     gEeprom.SCAN_RESUME_MODE             = (Data[5] < 105)            ? Data[5] : 14;
     gEeprom.AUTO_KEYPAD_LOCK             = (Data[6] < 41)             ? Data[6] : 0;

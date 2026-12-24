@@ -25,6 +25,9 @@
     #include "app/aprs.h"
 #endif
 #include "app/scanner.h"
+#ifdef ENABLE_BT_AUDIO
+    #include "audio.h"
+#endif
 #include "bitmaps.h"
 #ifdef ENABLE_FEAT_F4HWN_MULTIBOOT_HOT_CFG
 #include "driver/mb_flash.h"
@@ -117,7 +120,11 @@ void UI_DisplayStatus()
         GUI_DisplaySmallest("CH", 2u, 1u, true, true);
         GUI_DisplaySmallest(gSetting_set_ptt_session ? "OP" : "CL",
                             22u, 1u, true, true);
+#ifdef ENABLE_BT_AUDIO
+        GUI_DisplaySmallest(AUDIO_OutputLabel(), 52u, 1u, true, true);
+#else
         GUI_DisplaySmallest("CECHWN", 50u, 1u, true, true);
+#endif
         sprintf(str, "%uMHz", (unsigned)(SystemCoreClock / 1000000u));
         GUI_DisplaySmallest(str, 84u, 1u, true, true);
         sprintf(str, "%02u%%", BATTERY_VoltsToPercent(gBatteryVoltageAverage));
